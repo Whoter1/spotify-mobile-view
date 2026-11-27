@@ -1,0 +1,29 @@
+name: Extension ZIP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Empaquetar la extension
+        run: |
+          zip -j spotify-mobile-view.zip manifest.json style.css content.js dom.js layout.js settings.js ui.js
+
+      - name: Publicar el ZIP en la release latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create latest spotify-mobile-view.zip \
+            --target main \
+            --title "Spotify Mobile View (ZIP)" \
+            --notes "Archivo listo para instalar en Orion. Se regenera en cada cambio de main." \
+            || gh release upload latest spotify-mobile-view.zip --clobber

@@ -14,13 +14,7 @@
     } catch (e) {
       /* la pagina aun se esta construyendo */
     }
-    let mobile = false;
-    try {
-      mobile = !!(Spgem.mobileShell && Spgem.mobileShell());
-    } catch (e) {
-      /* la pagina aun se esta construyendo */
-    }
-    if (detected.root || mobile || tries >= 14) {
+    if (detected.root || tries >= 14) {
       window.clearInterval(timer);
       try {
         const start = Spgem.layout.init();

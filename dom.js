@@ -123,6 +123,28 @@
     return null;
   };
 
+  /* Boton de reproducir o pausar de la barra de Spotify. Se busca primero por
+   * su atributo de prueba, que sigue existiendo aunque la barra este oculta;
+   * si no esta, por su etiqueta en la mitad baja de la pantalla. */
+  Spgem.playButton = () => {
+    const byId = document.querySelector('[data-testid="control-button-playpause"]');
+    if (byId && !Spgem.isOwn(byId)) return byId;
+    let best = null;
+    let bestTop = -1;
+    for (const node of scan('button,[role="button"]')) {
+      if (Spgem.isOwn(node)) continue;
+      const value = norm(Spgem.labelOf(node));
+      if (value !== 'pausar' && value !== 'reproducir' && value !== 'pause' && value !== 'play') continue;
+      const box = node.getBoundingClientRect();
+      if (box.top < window.innerHeight * 0.6) continue;
+      if (box.top > bestTop) {
+        best = node;
+        bestTop = box.top;
+      }
+    }
+    return best;
+  };
+
   const TESTIDS = {
     banner: ['top-banner', 'top-bar'],
     nav: ['global-nav'],
@@ -195,6 +217,11 @@
   Spgem.detect = () => {
     const parts = {};
     for (const key of Object.keys(TESTIDS)) parts[key] = region(TESTIDS[key]);
+    /* En escritorio el contenido tiene id="main-view" aunque no se marque. */
+    if (!parts.main) {
+      const byId = document.getElementById('main-view');
+      if (byId && !Spgem.isOwn(byId)) parts.main = byId;
+    }
 
     const seeds = Object.values(parts).filter(Boolean);
     let root = gridRoot(seeds);
@@ -239,103 +266,5 @@
       labels: [...labels.entries()].sort(order).slice(0, limit),
       controls: controls.slice(0, limit * 2),
     };
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* Version movil de Spotify                                           */
-  /* ------------------------------------------------------------------ */
-
-  /* La version movil no tiene cuadricula de escritorio: tiene barra de arriba
-   * y barra de abajo con Inicio, Buscar y Biblioteca. Se reconocen esas tres
-   * entradas y se comprueba que de verdad esten al pie de la pantalla, para no
-   * confundirlas con los enlaces de navegacion del escritorio. */
-  const TAB_NAMES = [
-    ['inicio', 'home'],
-    ['buscar', 'search'],
-    ['tu biblioteca', 'biblioteca', 'your library', 'library'],
-  ];
-
-  Spgem.tabLinks = (scope) => {
-    const nodes = scan('a,button,[role="link"],[role="tab"]', scope || document);
-    const out = [];
-    for (const names of TAB_NAMES) {
-      for (const node of nodes) {
-        if (Spgem.isOwn(node)) continue;
-        const values = [norm(Spgem.labelOf(node)), norm((node.textContent || '').trim())];
-        let hit = false;
-        for (const value of values) {
-          if (!value || value.length > 28) continue;
-          if (names.some((name) => value === name || value.startsWith(name + ' '))) {
-            hit = true;
-            break;
-          }
-        }
-        if (hit) {
-          out.push(node);
-          break;
-        }
-      }
-    }
-    return out;
-  };
-
-  const commonAncestor = (nodes) => {
-    if (!nodes.length) return null;
-    let node = nodes[0];
-    while (node && !nodes.every((other) => node.contains(other))) node = node.parentElement;
-    return node;
-  };
-
-  /* Devuelve la barra inferior si la pagina es la version movil. */
-  Spgem.mobileShell = () => {
-    const links = Spgem.tabLinks();
-    if (links.length < 3) return null;
-    const tabs = commonAncestor(links);
-    if (!tabs || tabs === document.body || tabs === document.documentElement) return null;
-    const box = tabs.getBoundingClientRect();
-    if (!box.height || box.height > 180) return null;
-    if (box.top < window.innerHeight * 0.5) return null;
-    return { tabs, links };
-  };
-
-  /* Barra de arriba de la version movil: se localiza por su cartel de "abrir
-   * la app", que es lo unico que Spotify pone siempre ahi. */
-  const OPEN_APP = ['abrir aplicacion', 'abrir la app', 'open app', 'open spotify', 'instalar aplicacion'];
-
-  Spgem.mobileTop = () => {
-    let seed = null;
-    for (const node of scan('a,button,[role="button"]')) {
-      if (Spgem.isOwn(node)) continue;
-      const value = norm(Spgem.labelOf(node) + ' ' + (node.textContent || '').trim());
-      if (!value || value.length > 60) continue;
-      if (OPEN_APP.some((name) => value === name || value.startsWith(name + ' '))) {
-        seed = node;
-        break;
-      }
-    }
-    if (seed) {
-      let best = null;
-      let node = seed;
-      for (let depth = 0; node && depth < 8; depth += 1) {
-        const box = node.getBoundingClientRect();
-        if (box.height > 220) break;
-        if (box.height >= 32 && box.top <= 8) best = node;
-        node = node.parentElement;
-      }
-      if (best && best !== document.body) return best;
-      /* Con el cartel ya oculto los hijos miden cero: se usa el padre. */
-      let parent = seed.parentElement;
-      for (let depth = 0; parent && depth < 6; depth += 1) {
-        if (parent === document.body) break;
-        if (parent.getBoundingClientRect().height > 0) return parent;
-        parent = parent.parentElement;
-      }
-    }
-    const banner = scan('[role="banner"], header')[0];
-    if (banner && !Spgem.isOwn(banner)) {
-      const box = banner.getBoundingClientRect();
-      if (box.height && box.top <= 8 && box.height <= 220) return banner;
-    }
-    return null;
   };
 })();

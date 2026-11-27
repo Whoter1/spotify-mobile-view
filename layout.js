@@ -24,7 +24,6 @@
     track: { title: '', artist: '', cover: '', playing: false, pct: null, cur: null, dur: null },
     tintCover: '',
     tintCache: new Map(),
-    mobile: false,
   });
 
   /* ------------------------------------------------------------------ */
@@ -106,13 +105,19 @@
   /* ------------------------------------------------------------------ */
 
   const HIDE_TEXT = /(instalar|install|descargar|download|obtener la app|get the app)/;
-  const BELL_TEXT = /(notificaci|notification|avisos)/;
+  const BELL_TEXT = /(notificaci|notification|avisos|amigos|friends|actividad)/;
   const NAV_TEXT = /^(inicio|home|buscar|search|tu biblioteca|your library)$/;
 
   function pruneTopBar() {
+    /* Sin la barra marcada por Spotify, se buscan los mismos botones solo en
+     * la franja de arriba de la pantalla. */
     const banner = app.parts.banner;
-    if (!banner) return;
-    for (const node of banner.querySelectorAll('button,a,[role="button"]')) {
+    const nodes = banner
+      ? banner.querySelectorAll('button,a,[role="button"]')
+      : [...document.querySelectorAll('button,a,[role="button"]')].filter(
+          (node) => node.getBoundingClientRect().top < 80
+        );
+    for (const node of nodes) {
       if (Spgem.isOwn(node) || node.hasAttribute('data-spgem-hide')) continue;
       const label = Spgem.norm(Spgem.labelOf(node));
       const text = Spgem.norm((node.textContent || '').trim());
@@ -129,37 +134,8 @@
   /* Reproductor                                                        */
   /* ------------------------------------------------------------------ */
 
-  /* En la version movil no hay barra de reproduccion: la cancion vive en el
-   * reproductor pequeno, encima de la barra inferior. */
-  function mobilePlayerScope() {
-    if (!app.mobile) return null;
-    const tabs = document.querySelector('[data-spgemm="tabs"]');
-    const floor = tabs ? tabs.getBoundingClientRect().top : window.innerHeight;
-    let best = null;
-    let bestBottom = 0;
-    for (const link of Spgem.scan('a[href*="/track/"]')) {
-      if (Spgem.isOwn(link)) continue;
-      let host = link.parentElement;
-      for (let depth = 0; host && depth < 6; depth += 1) {
-        const box = host.getBoundingClientRect();
-        if (box.height > 30 && box.height < 130 && box.bottom <= floor + 28 && box.top > 0) break;
-        host = host.parentElement;
-      }
-      if (!host || host === document.body) continue;
-      const box = host.getBoundingClientRect();
-      if (box.bottom > bestBottom) {
-        best = host;
-        bestBottom = box.bottom;
-      }
-    }
-    return best;
-  }
-
   const playerScope = () =>
-    app.parts.player ||
-    mobilePlayerScope() ||
-    document.querySelector('[data-testid="now-playing-widget"]') ||
-    null;
+    app.parts.player || document.querySelector('[data-testid="now-playing-widget"]') || null;
 
   /* El control de progreso, nunca el del volumen: en la barra de Spotify
    * los dos son deslizadores y el primero del DOM no siempre es el bueno. */
@@ -234,7 +210,7 @@
     );
     const title = titleNode ? (titleNode.textContent || '').trim() : '';
     const artist = artistNode ? (artistNode.textContent || '').trim() : '';
-    const playing = !!Spgem.findButton(['pausa', 'pausar', 'pause'], scope);
+    const playing = /pausa|pause/.test(Spgem.norm(Spgem.labelOf(Spgem.playButton())));
 
     let pct = null;
     let cur = null;
@@ -351,15 +327,25 @@
     }
   }
 
+  /* Los botones de la barra de Spotify se buscan por su atributo de prueba;
+   * si Spotify lo cambia, se busca por su etiqueta. La barra puede estar
+   * oculta: el clic llega igual. */
+  const CONTROL_IDS = {
+    play: 'control-button-playpause',
+    prev: 'control-button-skip-back',
+    next: 'control-button-skip-forward',
+  };
+  const CONTROL_NAMES = {
+    prev: ['anterior', 'retroceder', 'previous', 'prev'],
+    next: ['siguiente', 'adelantar', 'next'],
+  };
+
   function control(name) {
-    const names = {
-      play: ['pausar', 'pausa', 'pause', 'reproducir', 'play', 'reanudar', 'resume'],
-      prev: ['anterior', 'retroceder', 'previous', 'prev'],
-      next: ['siguiente', 'adelantar', 'next'],
-    }[name];
-    if (!names) return false;
-    const scope = playerScope();
-    const button = (scope && Spgem.findButton(names, scope)) || (name !== 'play' && Spgem.findButton(names));
+    if (!CONTROL_IDS[name]) return false;
+    let button = document.querySelector('[data-testid="' + CONTROL_IDS[name] + '"]');
+    if (!button || Spgem.isOwn(button)) {
+      button = name === 'play' ? Spgem.playButton() : Spgem.findButton(CONTROL_NAMES[name]);
+    }
     if (!button) return false;
     button.click();
     return true;
@@ -546,7 +532,7 @@
   /* Ajustes, medida y ciclo                                            */
   /* ------------------------------------------------------------------ */
 
-  const heights = { top: 0, bottom: 0, tabs: 0 };
+  const heights = { top: 0, bottom: 0 };
 
   function updateHeights() {
     const pill = app.refs.pill;
@@ -555,14 +541,7 @@
       heights.bottom = bottom;
       HTML.style.setProperty('--spgem-bottom-h', bottom + 'px');
     }
-    if (app.mobile) {
-      const tabs = document.querySelector('[data-spgemm="tabs"]');
-      const tabsH = tabs ? Math.round(tabs.getBoundingClientRect().height) : 0;
-      if (tabsH > 0 && tabsH !== heights.tabs) {
-        heights.tabs = tabsH;
-        HTML.style.setProperty('--spgemm-tabs-h', tabsH + 'px');
-      }
-    }
+
     const banner = app.parts.banner;
     const top = banner ? Math.round(banner.offsetHeight) : 0;
     if (top > 0 && top !== heights.top) {
@@ -590,61 +569,12 @@
     if (biggest) app.parts.main = biggest;
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Version movil de Spotify                                           */
-  /* ------------------------------------------------------------------ */
-
-  const OPEN_APP_TEXT = /(abrir aplicaci|abrir la app|open app|open spotify|instalar aplicaci|install app|descargar la app|get the app)/;
-
-  function clearMobile() {
-    for (const node of document.querySelectorAll('[data-spgemm]')) node.removeAttribute('data-spgemm');
-    HTML.classList.remove('spgemm');
-  }
-
-  function markMobile(shell) {
-    clearMobile();
-    HTML.classList.add('spgemm');
-    shell.tabs.setAttribute('data-spgemm', 'tabs');
-    const top = Spgem.mobileTop();
-    if (top && !top.contains(shell.tabs)) top.setAttribute('data-spgemm', 'top');
-    const box = shell.tabs.getBoundingClientRect();
-    if (box.height) {
-      heights.tabs = Math.round(box.height);
-      HTML.style.setProperty('--spgemm-tabs-h', heights.tabs + 'px');
-    }
-  }
-
-  /* En el telefono sobran los carteles de "abrir la app" y de instalarla. */
-  function pruneMobilePromos() {
-    if (!app.mobile) return;
-    for (const node of Spgem.scan('a,button,[role="button"]')) {
-      if (Spgem.isOwn(node) || node.hasAttribute('data-spgem-hide')) continue;
-      const value = Spgem.norm(((node.textContent || '') + ' ' + Spgem.labelOf(node)).trim());
-      if (!value || value.length > 60) continue;
-      if (OPEN_APP_TEXT.test(value)) node.setAttribute('data-spgem-hide', '1');
-    }
-  }
-
   function refresh() {
     const detected = Spgem.detect();
     if (!detected.root) {
-      /* Sin cuadricula de escritorio: puede ser la version movil de Spotify,
-       * que ya es una app y solo necesita el cristal. */
       app.root = null;
       app.parts = {};
-      const shell = Spgem.mobileShell();
-      if (shell && Spgem.settings.value.mode === 'mobile') {
-        app.mobile = true;
-        markMobile(shell);
-        return true;
-      }
-      if (app.mobile) clearMobile();
-      app.mobile = false;
       return false;
-    }
-    if (app.mobile) {
-      clearMobile();
-      app.mobile = false;
     }
     /* Si Spotify sustituye el contenedor, el anterior deja de ser cuadricula. */
     if (app.root && app.root !== detected.root) app.root.removeAttribute('data-spgem-root');
@@ -669,7 +599,6 @@
     HTML.style.setProperty('--spgem-root', (16 * settings.textSize) / 100 + 'px');
     if (app.refs.pill) app.refs.pill.style.display = mobile ? 'flex' : 'none';
     if (!mobile) {
-      clearMobile();
       HTML.removeAttribute('data-spgem-library');
       HTML.removeAttribute('data-spgem-right');
       if (Spgem.ui) Spgem.ui.closeAll();
@@ -681,16 +610,9 @@
 
   function tick() {
     if (!app.ready) return;
-    if (app.mobile) {
-      /* Si Spotify repinta la barra al cambiar de pagina, se vuelve a marcar. */
-      if (!document.querySelector('[data-spgemm="tabs"]')) refresh();
-    } else if (!app.root || !app.root.isConnected) {
-      refresh();
-    } else if (app.parts.main && !app.parts.main.isConnected) {
-      refresh();
-    }
+    if (!app.root || !app.root.isConnected) refresh();
+    else if (app.parts.main && !app.parts.main.isConnected) refresh();
     pruneTopBar();
-    pruneMobilePromos();
     readPlayer();
     paintTrack();
     updateHeights();
@@ -701,13 +623,13 @@
   function report() {
     const lines = [];
     const settings = Spgem.settings.value;
-    lines.push('Spotify Mobile View 8.0');
+    lines.push('Spotify Mobile View 8.1');
     lines.push('Vista: ' + settings.mode + ' | cristal: ' + settings.style + ' | texto: ' + settings.textSize + '%');
-    lines.push('Pagina: ' + (app.mobile ? 'version movil de Spotify' : 'version de escritorio'));
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));
     lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);
     lines.push('Tinte: ' + getComputedStyle(HTML).getPropertyValue('--spgem-tint').trim());
+    lines.push('Boton de reproducir: ' + (Spgem.playButton() ? 'encontrado' : 'NO ENCONTRADO'));
     lines.push('Contenedor: ' + (app.root ? 'si, ' + app.root.children.length + ' hijos' : 'NO ENCONTRADO'));
     if (app.root) lines.push('Columnas: ' + getComputedStyle(app.root).gridTemplateColumns);
 

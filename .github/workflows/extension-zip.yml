@@ -16,7 +16,7 @@ jobs:
 
       - name: Empaquetar la extension
         run: |
-          zip -j spotify-mobile-view.zip manifest.json style.css content.js dom.js layout.js settings.js ui.js viewport.js
+          zip -j spotify-mobile-view.zip manifest.json style.css content.js dom.js layout.js settings.js ui.js
 
       - name: Publicar el ZIP en la release latest
         env:

@@ -1,7 +1,7 @@
 /* Spotify Mobile View 7.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
- * la entrega. El ancho no lo pone Spotify sino viewport.js. */
+ * la entrega. */
 
 :root {
   --spgem-on: 1;
@@ -26,7 +26,6 @@
 /* ---------------------------------------------------------------- base -- */
 
 html.spgem {
-  width: 100% !important;
   font-size: var(--spgem-root) !important;
   background:
     radial-gradient(140% 100% at 50% -18%, rgba(var(--spgem-tint), .38) 0%, rgba(0, 0, 0, 0) 58%) fixed,
@@ -41,13 +40,6 @@ html.spgem body {
   overflow-x: hidden !important;
   overscroll-behavior: none;
   background: transparent !important;
-}
-
-/* La version de escritorio fija anchos minimos de mil pixeles; en la pantalla
- * del telefono no cabe ninguno. */
-html.spgem body > * {
-  min-width: 0 !important;
-  max-width: 100vw !important;
 }
 
 html.spgem ::-webkit-scrollbar {

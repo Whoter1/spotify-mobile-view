@@ -606,13 +606,11 @@
   function report() {
     const lines = [];
     const settings = Spgem.settings.value;
-    lines.push('Spotify Mobile View 7.0');
+    lines.push('Spotify Mobile View 7.0.1');
     lines.push('Vista: ' + settings.mode + ' | cristal: ' + settings.style + ' | texto: ' + settings.textSize + '%');
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));
     lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);
-    const viewportMeta = document.querySelector('meta[name="viewport"]');
-    lines.push('Viewport: ' + (viewportMeta ? viewportMeta.getAttribute('content') || '(vacio)' : 'SIN ETIQUETA'));
     lines.push('Tinte: ' + getComputedStyle(HTML).getPropertyValue('--spgem-tint').trim());
     lines.push('Contenedor: ' + (app.root ? 'si, ' + app.root.children.length + ' hijos' : 'NO ENCONTRADO'));
     if (app.root) lines.push('Columnas: ' + getComputedStyle(app.root).gridTemplateColumns);

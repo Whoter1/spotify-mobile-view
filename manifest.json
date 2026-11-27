@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Spotify Mobile View",
-  "version": "7.0.1",
-  "description": "Interfaz movil de una sola pieza para Spotify Web, con cristal liquido.",
+  "version": "8.0.0",
+  "description": "Cristal liquido sobre la version movil de Spotify, con reproductor propio.",
   "homepage_url": "https://open.spotify.com",
   "content_scripts": [
     {

@@ -1,4 +1,4 @@
-/* Spotify Mobile View 7.0
+/* Spotify Mobile View 8.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -806,6 +806,76 @@ html.spgem .spgem-full-controls .spgem-primary {
     inset 0 1px 0 rgba(255, 255, 255, .95),
     inset 0 -3px 8px rgba(0, 0, 0, .14),
     0 0 34px rgba(var(--spgem-tint), .55);
+}
+
+/* ------------------------------------------- version movil de Spotify -- */
+
+/* La version movil ya es una app: trae su barra de arriba, su contenido a todo
+ * el ancho y su barra de abajo. Aqui solo se le pone el cristal encima y se le
+ * deja el reproductor propio, sin tocar el ancho ni reordenar nada. */
+
+html.spgemm {
+  --spgemm-tabs-h: 0px;
+}
+
+html.spgemm [data-spgemm="top"] {
+  background:
+    radial-gradient(120% 140% at 18% -60%, rgba(var(--spgem-tint), .48) 0%, rgba(var(--spgem-tint), 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, 0) 70%),
+    var(--spgem-glass) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.85) brightness(1.05) !important;
+  backdrop-filter: blur(24px) saturate(1.85) brightness(1.05) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    0 10px 26px rgba(0, 0, 0, .3) !important;
+  padding-top: env(safe-area-inset-top, 0px) !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+html.spgemm [data-spgemm="tabs"] {
+  background:
+    radial-gradient(120% 160% at 50% 130%, rgba(var(--spgem-tint), .55) 0%, rgba(var(--spgem-tint), 0) 68%),
+    linear-gradient(0deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, 0) 62%),
+    rgba(18, 16, 24, .42) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(1.9) brightness(1.05) !important;
+  backdrop-filter: blur(30px) saturate(1.9) brightness(1.05) !important;
+  border-top: 1px solid rgba(255, 255, 255, .16) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .24),
+    0 -12px 30px rgba(0, 0, 0, .38) !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}
+
+html.spgemm [data-spgemm="tabs"] :is(a, button, [role="tab"], [role="link"]) {
+  transition: color .22s ease, opacity .22s ease, transform .26s var(--spgem-spring);
+}
+
+html.spgemm [data-spgemm="tabs"] :is(a, button, [role="tab"], [role="link"]):active {
+  transform: scale(.94);
+}
+
+/* En la version movil la navegacion la pone Spotify: la capsula es solo el
+ * reproductor y va encima de su barra. */
+html.spgemm #spgem-tabs {
+  display: none;
+}
+
+html.spgemm #spgem-pill {
+  left: 10px;
+  right: 10px;
+  bottom: calc(var(--spgemm-tabs-h, 0px) + 8px);
+  padding: 7px 9px 3px;
+  border-radius: 24px;
+  background:
+    radial-gradient(125% 105% at 16% -30%, rgba(var(--spgem-tint), .62) 0%, rgba(var(--spgem-tint), .12) 46%, rgba(var(--spgem-tint), 0) 70%),
+    radial-gradient(90% 70% at 92% -10%, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, 0) 36%),
+    rgba(20, 18, 27, .46);
+}
+
+html.spgemm #spgem-progress {
+  margin-bottom: 2px;
 }
 
 /* ------------------------------------------------------------ variantes -- */

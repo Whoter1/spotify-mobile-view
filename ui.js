@@ -195,7 +195,8 @@
     card.appendChild(
       el('div', {
         class: 'spgem-note',
-        text: 'Los ajustes se guardan en este navegador.',
+        text:
+          'Los ajustes se guardan en este navegador. Abre Spotify con el sitio de escritorio: en Orion, menu de la pagina, Version de escritorio.',
       })
     );
 

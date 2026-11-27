@@ -22,6 +22,8 @@
     cssFailed: false,
     timer: 0,
     track: { title: '', artist: '', cover: '', playing: false, pct: null, cur: null, dur: null },
+    tintCover: '',
+    tintCache: new Map(),
   });
 
   /* ------------------------------------------------------------------ */
@@ -31,6 +33,8 @@
   const cssReady = () => !!getComputedStyle(HTML).getPropertyValue('--spgem-on').trim();
 
   async function injectStyle() {
+    /* Si el manifiesto ya trajo style.css, no hay nada que buscar. */
+    if (cssReady()) return true;
     try {
       if (!app.cssText) {
         const response = await fetch(chrome.runtime.getURL(CSS_FILE));
@@ -228,6 +232,60 @@
     track.dur = dur;
   }
 
+  /* Tinte del cristal: el color sale del promedio de la portada. Si la imagen
+   * es de otro origen y no deja leer sus pixeles, se queda el de fabrica. */
+  function applyTint(rgb) {
+    HTML.style.setProperty('--spgem-tint', rgb);
+  }
+
+  function tintFor(url) {
+    if (!url) return;
+    const cached = app.tintCache.get(url);
+    if (cached) {
+      applyTint(cached);
+      return;
+    }
+    if (app.tintCache.size > 40) app.tintCache.clear();
+
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.addEventListener('error', () => {
+      /* sin permiso o sin red: el cristal se queda con el tinte de fabrica */
+    });
+    image.addEventListener('load', () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 20;
+        canvas.height = 20;
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        context.drawImage(image, 0, 0, 20, 20);
+        const data = context.getImageData(0, 0, 20, 20).data;
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+        let seen = 0;
+        for (let index = 0; index < data.length; index += 4) {
+          if (data[index + 3] < 48) continue;
+          red += data[index];
+          green += data[index + 1];
+          blue += data[index + 2];
+          seen += 1;
+        }
+        if (!seen) return;
+        /* Se aclara: un tinte oscuro no se ve a traves del vidrio. */
+        const rgb = [red, green, blue]
+          .map((total) => Math.round(Math.min(255, (total / seen) * 0.8 + 64)))
+          .join(', ');
+        app.tintCache.set(url, rgb);
+        if (app.track.cover === url) applyTint(rgb);
+      } catch (error) {
+        /* lienzo bloqueado por el origen de la imagen */
+      }
+    });
+    image.src = url;
+  }
+
   function paintTrack() {
     const refs = app.refs;
     const track = app.track;
@@ -239,6 +297,11 @@
     } else {
       refs.art.removeAttribute('src');
       refs.art.style.display = 'none';
+    }
+
+    if (track.cover && track.cover !== app.tintCover) {
+      app.tintCover = track.cover;
+      tintFor(track.cover);
     }
 
     const title = track.title || 'Spotify';
@@ -296,6 +359,25 @@
     for (const [key, button] of Object.entries(app.refs.tabs)) {
       button.classList.toggle('is-on', key === name);
     }
+    moveLens();
+  }
+
+  /* La lente de vidrio se coloca midiendo el boton activo: no depende de
+   * anchos fijos ni del tamano del texto. */
+  function moveLens() {
+    const refs = app.refs;
+    if (!refs.lens || !refs.tabsEl) return;
+    const active = Object.values(refs.tabs || {}).find((button) => button.classList.contains('is-on'));
+    if (!active || refs.lens.offsetParent === null) {
+      refs.lens.style.opacity = '0';
+      return;
+    }
+    const box = refs.tabsEl.getBoundingClientRect();
+    const spot = active.getBoundingClientRect();
+    if (!box.width || !spot.width) return;
+    refs.lens.style.width = spot.width + 'px';
+    refs.lens.style.transform = 'translateX(' + (spot.left - box.left) + 'px)';
+    refs.lens.style.opacity = '1';
   }
 
   async function goTab(name) {
@@ -396,6 +478,8 @@
     const player = el('div', { id: 'spgem-player' }, [trackButton, controls, progress]);
 
     const tabs = el('nav', { id: 'spgem-tabs' });
+    const lens = el('div', { id: 'spgem-lens', 'aria-hidden': 'true' });
+    tabs.appendChild(lens);
     const tabButtons = {};
     for (const item of [
       { id: 'home', label: 'Inicio', icon: 'home' },
@@ -422,6 +506,8 @@
       play,
       fill,
       tabs: tabButtons,
+      tabsEl: tabs,
+      lens,
       playing: false,
     };
   }
@@ -445,6 +531,7 @@
       heights.top = top;
       HTML.style.setProperty('--spgem-top-h', top + 'px');
     }
+    moveLens();
   }
 
   /* Si Spotify no rotula el contenido, se toma el hijo directo mas grande que
@@ -501,6 +588,7 @@
     }
     refresh();
     updateHeights();
+    moveLens();
   }
 
   function tick() {
@@ -518,11 +606,14 @@
   function report() {
     const lines = [];
     const settings = Spgem.settings.value;
-    lines.push('Spotify Mobile View 6.0');
+    lines.push('Spotify Mobile View 7.0');
     lines.push('Vista: ' + settings.mode + ' | cristal: ' + settings.style + ' | texto: ' + settings.textSize + '%');
-    lines.push('Hoja de estilo: ' + (app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
+    lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));
-    lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight);
+    lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);
+    const viewportMeta = document.querySelector('meta[name="viewport"]');
+    lines.push('Viewport: ' + (viewportMeta ? viewportMeta.getAttribute('content') || '(vacio)' : 'SIN ETIQUETA'));
+    lines.push('Tinte: ' + getComputedStyle(HTML).getPropertyValue('--spgem-tint').trim());
     lines.push('Contenedor: ' + (app.root ? 'si, ' + app.root.children.length + ' hijos' : 'NO ENCONTRADO'));
     if (app.root) lines.push('Columnas: ' + getComputedStyle(app.root).gridTemplateColumns);
 

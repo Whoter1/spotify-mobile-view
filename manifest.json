@@ -1,12 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Spotify Mobile View",
-  "version": "6.0.0",
-  "description": "Interfaz movil de una sola pieza para Spotify Web, con cristal translucido.",
+  "version": "7.0.0",
+  "description": "Modo ordenador de Spotify con interfaz de movil y cristal liquido.",
   "homepage_url": "https://open.spotify.com",
   "content_scripts": [
     {
       "matches": ["https://open.spotify.com/*"],
+      "js": ["viewport.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://open.spotify.com/*"],
+      "css": ["style.css"],
       "js": ["dom.js", "settings.js", "ui.js", "layout.js", "content.js"],
       "run_at": "document_idle"
     }

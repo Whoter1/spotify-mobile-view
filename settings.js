@@ -5,7 +5,7 @@
   if (!Spgem) return;
 
   const KEY = 'spgem:ajustes:v6';
-  const DEFAULTS = { mode: 'mobile', style: 'glass', textSize: 100 };
+  const DEFAULTS = { mode: 'mobile', style: 'glass', textSize: 100, depth: 100, tint: 'cover' };
   const listeners = [];
 
   const load = () => {
@@ -20,6 +20,10 @@
       if (typeof saved.textSize === 'number' && saved.textSize >= 90 && saved.textSize <= 130) {
         out.textSize = Math.round(saved.textSize);
       }
+      if (typeof saved.depth === 'number' && saved.depth >= 60 && saved.depth <= 140) {
+        out.depth = Math.round(saved.depth);
+      }
+      if (saved.tint === 'cover' || saved.tint === 'fixed') out.tint = saved.tint;
     } catch (e) {
       /* sin ajustes guardados: se usan los de fabrica */
     }

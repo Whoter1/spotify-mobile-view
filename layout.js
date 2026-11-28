@@ -9,6 +9,7 @@
 
   const CSS_FILE = 'style.css';
   const HTML = document.documentElement;
+  const TINT_FIXED = '118, 96, 214';
 
   const app = (Spgem.app = {
     ready: false,
@@ -24,6 +25,7 @@
     track: { title: '', artist: '', cover: '', playing: false, pct: null, cur: null, dur: null },
     tintCover: '',
     tintCache: new Map(),
+    mode: '',
   });
 
   /* ------------------------------------------------------------------ */
@@ -306,7 +308,7 @@
       refs.art.style.display = 'none';
     }
 
-    if (track.cover && track.cover !== app.tintCover) {
+    if (Spgem.settings.value.tint === 'cover' && track.cover && track.cover !== app.tintCover) {
       app.tintCover = track.cover;
       tintFor(track.cover);
     }
@@ -545,6 +547,9 @@
   /* ------------------------------------------------------------------ */
 
   const heights = { top: 0, bottom: 0 };
+  /* Latidos seguidos sin encontrar la cuadricula: sirve para no barrer la
+   * pagina entera en cada latido cuando la vista no esta. */
+  let misses = 0;
 
   function updateHeights() {
     const pill = app.refs.pill;
@@ -581,6 +586,40 @@
     if (biggest) app.parts.main = biggest;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Desplazamiento: la capsula se encoge al bajar y vuelve al subir     */
+  /* ------------------------------------------------------------------ */
+
+  const watched = new WeakSet();
+  let lastScroll = 0;
+  let scrollQueued = false;
+
+  function onScroll(event) {
+    const node = event.currentTarget;
+    if (!node || scrollQueued) return;
+    scrollQueued = true;
+    window.requestAnimationFrame(() => {
+      scrollQueued = false;
+      if (!app.refs.pill) return;
+      const top = node.scrollTop;
+      const wentDown = top > lastScroll + 6;
+      const wentUp = top < lastScroll - 6;
+      lastScroll = top;
+      if (!wentDown && !wentUp) return;
+      app.refs.pill.classList.toggle('spgem-compact', wentDown && top > 60);
+    });
+  }
+
+  function bindScroll() {
+    if (!app.root) return;
+    const area = app.root.querySelector(':scope > [data-spgem-area="main"]');
+    const scroller = area && area.firstElementChild;
+    if (!scroller || watched.has(scroller)) return;
+    watched.add(scroller);
+    lastScroll = scroller.scrollTop;
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+  }
+
   function refresh() {
     if (!isMobileView()) {
       app.root = null;
@@ -605,6 +644,8 @@
       return false;
     }
     pruneTopBar();
+    bindScroll();
+    misses = 0;
     return true;
   }
 
@@ -633,7 +674,22 @@
     HTML.classList.toggle('spgem-classic', !mobile);
     HTML.classList.toggle('spgem-solid', settings.style === 'solid');
     HTML.style.setProperty('--spgem-root', (16 * settings.textSize) / 100 + 'px');
-    if (app.refs.pill) app.refs.pill.style.display = mobile ? 'flex' : 'none';
+    /* Profundidad del cristal: mueve el desenfoque y lo opaco del vidrio. */
+    const depth = settings.depth;
+    HTML.style.setProperty('--spgem-blur', (30 * depth) / 100 + 'px');
+    HTML.style.setProperty('--spgem-alpha', String(Math.min(1, (0.44 * depth) / 100).toFixed(3)));
+    HTML.style.setProperty('--spgem-alpha-hard', String(Math.min(1, (0.84 * depth) / 100).toFixed(3)));
+    /* Tinte: el de la portada que suena o uno fijo. */
+    if (settings.tint === 'fixed') {
+      app.tintCover = '';
+      HTML.style.setProperty('--spgem-tint', TINT_FIXED);
+    } else if (!app.tintCover) {
+      HTML.style.removeProperty('--spgem-tint');
+    }
+    if (app.refs.pill) {
+      app.refs.pill.style.display = mobile ? 'flex' : 'none';
+      if (!mobile) app.refs.pill.classList.remove('spgem-compact');
+    }
     /* Sin la capsula la rueda no desaparece: es la unica puerta a los ajustes. */
     if (app.refs.gear) app.refs.gear.style.display = mobile ? 'none' : 'inline-flex';
     if (!mobile) {
@@ -641,15 +697,21 @@
       /* La hoja de ajustes se queda abierta: se esta usando para cambiar esto. */
       if (Spgem.ui) Spgem.ui.closePlayer();
     }
-    refresh();
+    /* Solo se vuelve a buscar la cuadricula si cambio la vista o no hay
+     * ninguna: los deslizadores no deben barrer la pagina en cada tiron. */
+    const modeChanged = app.mode !== settings.mode;
+    app.mode = settings.mode;
+    if (modeChanged || !app.root) refresh();
     updateHeights();
     moveLens();
   }
 
   function tick() {
     if (!app.ready) return;
-    if (!app.root || !app.root.isConnected) refresh();
-    else if (app.parts.main && !app.parts.main.isConnected) refresh();
+    if (!app.root || !app.root.isConnected) {
+      misses += 1;
+      if (misses === 1 || misses % 4 === 0) refresh();
+    } else if (app.parts.main && !app.parts.main.isConnected) refresh();
     pruneTopBar();
     readPlayer();
     paintTrack();
@@ -661,7 +723,7 @@
   function report() {
     const lines = [];
     const settings = Spgem.settings.value;
-    lines.push('Spotify Mobile View 8.1.1');
+    lines.push('Spotify Mobile View 8.2');
     lines.push('Vista: ' + settings.mode + ' | cristal: ' + settings.style + ' | texto: ' + settings.textSize + '%');
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));

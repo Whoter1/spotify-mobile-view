@@ -140,6 +140,44 @@
       )
     );
 
+    const depthValue = el('span', { class: 'spgem-value', text: settings.value.depth + '%' });
+    const depthRange = el('input', {
+      type: 'range',
+      class: 'spgem-range',
+      min: '60',
+      max: '140',
+      step: '5',
+      value: String(settings.value.depth),
+      'aria-label': 'Profundidad del cristal',
+    });
+    depthRange.addEventListener('input', () => {
+      depthValue.textContent = depthRange.value + '%';
+      settings.set({ depth: Number(depthRange.value) });
+    });
+    card.appendChild(
+      el('div', { class: 'spgem-field' }, [
+        el('div', { class: 'spgem-field-head' }, [
+          el('span', { class: 'spgem-label', text: 'Profundidad' }),
+          depthValue,
+        ]),
+        depthRange,
+      ])
+    );
+
+    card.appendChild(
+      field(
+        'Tinte',
+        segmented(
+          [
+            { value: 'cover', label: 'Portada' },
+            { value: 'fixed', label: 'Fijo' },
+          ],
+          () => settings.value.tint,
+          (next) => settings.set({ tint: next })
+        )
+      )
+    );
+
     const sizeValue = el('span', { class: 'spgem-value', text: settings.value.textSize + '%' });
     const range = el('input', {
       type: 'range',

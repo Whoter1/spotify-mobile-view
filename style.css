@@ -9,8 +9,10 @@
   --spgem-top-h: 56px;
   --spgem-bottom-h: 112px;
   --spgem-root: 16px;
-  --spgem-glass: rgba(23, 21, 31, .44);
-  --spgem-glass-hard: rgba(17, 16, 24, .84);
+  --spgem-alpha: .44;
+  --spgem-alpha-hard: .84;
+  --spgem-glass: rgba(23, 21, 31, var(--spgem-alpha));
+  --spgem-glass-hard: rgba(17, 16, 24, var(--spgem-alpha-hard));
   --spgem-edge: rgba(255, 255, 255, .17);
   --spgem-edge-soft: rgba(255, 255, 255, .08);
   --spgem-ink: #fff;
@@ -125,8 +127,8 @@ html.spgem [data-spgem-root] > [data-spgem-area="banner"] {
     radial-gradient(120% 140% at 20% -60%, rgba(var(--spgem-tint), .5) 0%, rgba(var(--spgem-tint), 0) 62%),
     linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, 0) 70%),
     var(--spgem-glass) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(1.85) brightness(1.05) !important;
-  backdrop-filter: blur(24px) saturate(1.85) brightness(1.05) !important;
+  -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * .8)) saturate(1.85) brightness(1.05) !important;
+  backdrop-filter: blur(calc(var(--spgem-blur) * .8)) saturate(1.85) brightness(1.05) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .26),
     0 10px 30px rgba(0, 0, 0, .34) !important;
@@ -197,6 +199,104 @@ html.spgem [data-spgem-root] > [data-spgem-area="main"] :is(img, video, canvas) 
   max-width: 100% !important;
 }
 
+/* Un velo corto sobre el contenido: lo que pasa bajo la barra se desvanece en
+ * vez de cortarse en seco. */
+html.spgem [data-spgem-root] > [data-spgem-area="main"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 7, 11, .7), rgba(8, 7, 11, 0));
+}
+
+/* ------------------------------------------------- buscar y tarjetas -- */
+
+/* El campo de busqueda, una pastilla de cristal que se enciende al escribir. */
+html.spgem :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"], [role="searchbox"]) {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 16px !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, .08) !important;
+  color: var(--spgem-ink) !important;
+  font-size: 14px !important;
+  -webkit-appearance: none;
+  appearance: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .24),
+    inset 0 -1px 0 rgba(0, 0, 0, .2),
+    0 6px 16px rgba(0, 0, 0, .26) !important;
+  transition: background .22s ease, box-shadow .26s ease, border-color .22s ease;
+}
+
+html.spgem :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"], [role="searchbox"]):focus {
+  background: rgba(255, 255, 255, .13) !important;
+  border-color: rgba(var(--spgem-tint), .85) !important;
+  outline: none !important;
+  box-shadow:
+    0 0 0 4px rgba(var(--spgem-tint), .22),
+    inset 0 1px 0 rgba(255, 255, 255, .3),
+    0 8px 22px rgba(0, 0, 0, .32) !important;
+}
+
+html.spgem :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"])::placeholder {
+  color: rgba(255, 255, 255, .55) !important;
+}
+
+/* El envoltorio del campo: si Spotify le pone su propio fondo cuadrado, se
+ * queda limpio y el cristal lo pone el campo. */
+html.spgem :is([data-spgem-area="banner"], [data-spgem-area="main"]) div:has(> :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"])) {
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Tarjetas: radio concentrico, filo de luz y muelle al tocar. */
+html.spgem [data-spgem-root] > [data-spgem-area="main"] :is([data-encore-id="card"], [data-testid*="card" i]) {
+  border-radius: 18px !important;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, .3),
+    inset 0 0 0 1px rgba(255, 255, 255, .07) !important;
+  transition: transform .3s var(--spgem-spring), filter .26s ease, box-shadow .26s ease;
+}
+
+html.spgem [data-spgem-root] > [data-spgem-area="main"] :is([data-encore-id="card"], [data-testid*="card" i]):active {
+  transform: scale(.965);
+  filter: brightness(1.06);
+}
+
+/* No se toca el radio de las imagenes: las fotos de artistas de Spotify son
+ * redondas y forzarles esquinas las convertiria en cuadrados. */
+
+/* Las tarjetas de "Explorar todo" y generos. */
+html.spgem [data-spgem-root] > [data-spgem-area="main"] :is([data-testid*="categor" i], [data-testid*="genre" i]) {
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, .32),
+    inset 0 0 0 1px rgba(255, 255, 255, .12) !important;
+  transition: transform .3s var(--spgem-spring);
+}
+
+html.spgem [data-spgem-root] > [data-spgem-area="main"] :is([data-testid*="categor" i], [data-testid*="genre" i]):active {
+  transform: scale(.96);
+}
+
+/* Filas de resultados y de lista. */
+html.spgem [data-spgem-root] > [data-spgem-area="main"] [data-testid="tracklist-row"] {
+  border-radius: 12px !important;
+  transition: background .2s ease;
+}
+
+html.spgem [data-spgem-root] > [data-spgem-area="main"] [data-testid="tracklist-row"]:active {
+  background: rgba(255, 255, 255, .1) !important;
+}
+
 /* ------------------------------------------------- barra de Spotify oculta -- */
 
 html.spgem [data-spgem-root] > [data-spgem-area="player"],
@@ -233,8 +333,8 @@ html.spgem[data-spgem-right="open"] [data-spgem-part="right"] {
     radial-gradient(120% 70% at 22% -12%, rgba(var(--spgem-tint), .42) 0%, rgba(var(--spgem-tint), 0) 62%),
     linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, 0) 26%),
     var(--spgem-glass-hard) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(1.85) !important;
-  backdrop-filter: blur(32px) saturate(1.85) !important;
+  -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * 1.06)) saturate(1.85) !important;
+  backdrop-filter: blur(calc(var(--spgem-blur) * 1.06)) saturate(1.85) !important;
   box-shadow:
     0 26px 64px rgba(0, 0, 0, .58),
     inset 0 1px 0 rgba(255, 255, 255, .24),
@@ -478,6 +578,18 @@ html.spgem #spgem-tabs {
   align-items: stretch;
   gap: 4px;
   padding: 0 0 2px;
+  max-height: 64px;
+  overflow: hidden;
+  transition: max-height .3s var(--spgem-spring), opacity .22s ease, padding .3s ease;
+}
+
+/* Al bajar por los resultados la capsula se encoge y deja sitio; al subir
+ * vuelve. Es lo que hacen las barras de iOS 26. */
+html.spgem #spgem-pill.spgem-compact #spgem-tabs {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 html.spgem #spgem-lens {
@@ -553,8 +665,8 @@ html.spgem .spgem-sheet-card {
     radial-gradient(120% 70% at 20% -14%, rgba(var(--spgem-tint), .44) 0%, rgba(var(--spgem-tint), 0) 60%),
     linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, 0) 28%),
     var(--spgem-glass-hard);
-  -webkit-backdrop-filter: blur(34px) saturate(1.85);
-  backdrop-filter: blur(34px) saturate(1.85);
+  -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * 1.13)) saturate(1.85);
+  backdrop-filter: blur(calc(var(--spgem-blur) * 1.13)) saturate(1.85);
   box-shadow:
     0 28px 70px rgba(0, 0, 0, .6),
     inset 0 1px 0 rgba(255, 255, 255, .28),

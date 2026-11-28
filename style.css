@@ -25,7 +25,9 @@
 
 /* ---------------------------------------------------------------- base -- */
 
-html.spgem {
+/* En la vista clasica la clase spgem sigue puesta (las hojas de ajustes la
+ * necesitan), pero la pagina de Spotify no se toca: estas reglas se saltan. */
+html.spgem:not(.spgem-classic) {
   font-size: var(--spgem-root) !important;
   background:
     radial-gradient(140% 100% at 50% -18%, rgba(var(--spgem-tint), .38) 0%, rgba(0, 0, 0, 0) 58%) fixed,
@@ -36,16 +38,38 @@ html.spgem {
   -webkit-text-size-adjust: 100%;
 }
 
-html.spgem body {
+html.spgem:not(.spgem-classic) body {
   overflow-x: hidden !important;
   overscroll-behavior: none;
   background: transparent !important;
 }
 
-html.spgem ::-webkit-scrollbar {
+html.spgem:not(.spgem-classic) ::-webkit-scrollbar {
   width: 0 !important;
   height: 0 !important;
   background: transparent !important;
+}
+
+/* Rueda suelta de la vista clasica: la unica puerta a los ajustes cuando la
+ * capsula esta oculta. */
+html.spgem #spgem-gear {
+  position: fixed;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 2147482000;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background:
+    radial-gradient(90% 90% at 30% 10%, rgba(255, 255, 255, .3) 0%, rgba(255, 255, 255, 0) 62%),
+    radial-gradient(120% 120% at 50% 130%, rgba(var(--spgem-tint), .6) 0%, rgba(var(--spgem-tint), 0) 70%),
+    var(--spgem-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, .46),
+    inset 0 1px 0 rgba(255, 255, 255, .34),
+    inset 0 0 0 1px rgba(255, 255, 255, .12);
 }
 
 html.spgem [data-spgem-hide] {

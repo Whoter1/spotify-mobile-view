@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.1
+# Spotify Mobile View 8.1.1
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -18,7 +18,9 @@ coloca de otra forma.
   desliza bajo la que esta activa.
 - Biblioteca y cola se abren como cajon a pantalla completa.
 - Ajustes (rueda dentada): vista app movil o clasica, cristal o solido y
-  tamano del texto del 90% al 130%. Se guardan en el navegador.
+  tamano del texto del 90% al 130%. Se guardan en el navegador. En la vista
+  clasica la capsula se oculta, pero queda una rueda de cristal suelta abajo a
+  la derecha para volver a los ajustes.
 
 ## El cristal
 

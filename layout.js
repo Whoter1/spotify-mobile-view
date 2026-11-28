@@ -109,6 +109,7 @@
   const NAV_TEXT = /^(inicio|home|buscar|search|tu biblioteca|your library)$/;
 
   function pruneTopBar() {
+    if (!isMobileView()) return;
     /* Sin la barra marcada por Spotify, se buscan los mismos botones solo en
      * la franja de arriba de la pantalla. */
     const banner = app.parts.banner;
@@ -514,8 +515,19 @@
     const pill = el('div', { id: 'spgem-pill' }, [player, tabs]);
     document.body.appendChild(pill);
 
+    /* Rueda suelta para la vista clasica, cuando la capsula esta oculta. */
+    const looseGear = el('button', { type: 'button', id: 'spgem-gear', class: 'spgem-icon-btn', 'aria-label': 'Ajustes de Liquid Glass', title: 'Ajustes de Liquid Glass' }, [
+      icon('gear', 22),
+    ]);
+    looseGear.style.display = 'none';
+    looseGear.addEventListener('click', () => {
+      if (Spgem.ui) Spgem.ui.openSettings();
+    });
+    document.body.appendChild(looseGear);
+
     app.refs = {
       pill,
+      gear: looseGear,
       art,
       title,
       artist,
@@ -570,6 +582,11 @@
   }
 
   function refresh() {
+    if (!isMobileView()) {
+      app.root = null;
+      app.parts = {};
+      return false;
+    }
     const detected = Spgem.detect();
     if (!detected.root) {
       app.root = null;
@@ -591,17 +608,38 @@
     return true;
   }
 
+  const isMobileView = () => Spgem.settings.value.mode === 'mobile';
+
+  /* Vista clasica: Spotify se queda como lo entrega, sin ninguna marca. */
+  function releasePage() {
+    HTML.removeAttribute('data-spgem-library');
+    HTML.removeAttribute('data-spgem-right');
+    for (const node of document.querySelectorAll('[data-spgem-root],[data-spgem-area],[data-spgem-part],[data-spgem-hide]')) {
+      node.removeAttribute('data-spgem-root');
+      node.removeAttribute('data-spgem-area');
+      node.removeAttribute('data-spgem-part');
+      node.removeAttribute('data-spgem-hide');
+    }
+    app.root = null;
+    app.parts = {};
+  }
+
   function applySettings() {
     const settings = Spgem.settings.value;
     const mobile = settings.mode === 'mobile';
-    HTML.classList.toggle('spgem', mobile);
+    /* La clase spgem se queda siempre: las hojas de ajustes y la rueda
+     * dependen de ella. Lo que cambia es spgem-classic, que suelta la pagina. */
+    HTML.classList.add('spgem');
+    HTML.classList.toggle('spgem-classic', !mobile);
     HTML.classList.toggle('spgem-solid', settings.style === 'solid');
     HTML.style.setProperty('--spgem-root', (16 * settings.textSize) / 100 + 'px');
     if (app.refs.pill) app.refs.pill.style.display = mobile ? 'flex' : 'none';
+    /* Sin la capsula la rueda no desaparece: es la unica puerta a los ajustes. */
+    if (app.refs.gear) app.refs.gear.style.display = mobile ? 'none' : 'inline-flex';
     if (!mobile) {
-      HTML.removeAttribute('data-spgem-library');
-      HTML.removeAttribute('data-spgem-right');
-      if (Spgem.ui) Spgem.ui.closeAll();
+      releasePage();
+      /* La hoja de ajustes se queda abierta: se esta usando para cambiar esto. */
+      if (Spgem.ui) Spgem.ui.closePlayer();
     }
     refresh();
     updateHeights();
@@ -623,7 +661,7 @@
   function report() {
     const lines = [];
     const settings = Spgem.settings.value;
-    lines.push('Spotify Mobile View 8.1');
+    lines.push('Spotify Mobile View 8.1.1');
     lines.push('Vista: ' + settings.mode + ' | cristal: ' + settings.style + ' | texto: ' + settings.textSize + '%');
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));

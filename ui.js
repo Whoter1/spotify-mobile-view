@@ -47,6 +47,8 @@
     if (id === 'spgem-sheet-settings') nodes.report = null;
   }
 
+  ui.closePlayer = () => close('spgem-sheet-player');
+
   ui.closeAll = () => {
     close('spgem-sheet-settings');
     close('spgem-sheet-player');

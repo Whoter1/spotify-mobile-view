@@ -723,7 +723,7 @@
   function report() {
     const lines = [];
     const settings = Spgem.settings.value;
-    lines.push('Spotify Mobile View 8.2');
+    lines.push('Spotify Mobile View 8.2.1');
     lines.push('Vista: ' + settings.mode + ' | cristal: ' + settings.style + ' | texto: ' + settings.textSize + '%');
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));
@@ -741,6 +741,7 @@
     lines.push('Piezas: ' + parts.join(' '));
 
     const inv = Spgem.inventory();
+    lines.push('Elementos con data-testid: ' + Spgem.scan('[data-testid]').length);
     lines.push('');
     lines.push('-- data-testid --');
     for (const [id, count] of inv.testids) lines.push(id + ' x' + count);

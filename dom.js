@@ -67,12 +67,14 @@
   /* ------------------------------------------------------------------ */
 
   /* querySelectorAll que tambien entra en los shadow roots de los
-   * componentes web de Spotify. */
+   * componentes web de Spotify. Sin ambito se busca en toda la pagina: era el
+   * fallo de las versiones anteriores, que devolvian una lista vacia. */
   const scan = (selector, scope) => {
+    const root = scope || document;
     const found = [];
-    if (!scope || !scope.querySelectorAll) return found;
+    if (!root || !root.querySelectorAll) return found;
     try {
-      found.push(...scope.querySelectorAll(selector));
+      found.push(...root.querySelectorAll(selector));
     } catch (e) {
       return found;
     }

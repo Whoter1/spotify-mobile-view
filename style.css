@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.3.5
+/* Spotify Mobile View 8.3.6
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -383,9 +383,19 @@ html.spgem[data-spgem-library="open"] [data-spgem-part="library"] > *,
 html.spgem[data-spgem-right="open"] [data-spgem-part="right"] > * {
   flex: 1 1 auto;
   width: 100% !important;
+  /* La barra lateral de escritorio trae su propia altura: dentro del cajon
+   * manda el alto de la hoja, no el que traiga de fabrica. */
+  height: auto !important;
+  max-height: none !important;
   min-height: 0 !important;
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch !important;
+}
+
+/* El divisor de anchos es de escritorio: en una hoja de telefono solo dibuja
+ * una linea en medio y no se puede arrastrar. */
+html.spgem[data-spgem-library="open"] [data-testid^="LayoutResizer"] {
+  display: none !important;
 }
 
 

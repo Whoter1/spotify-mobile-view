@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.5';
+  const VERSION = '8.3.6';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -97,9 +97,14 @@
       host.setAttribute('data-spgem-area', key);
     }
     /* Estas tres se ocultan o se abren como cajon alla donde Spotify las
-     * ponga, aunque no cuelguen del contenedor por su cuenta. */
+     * ponga. Si la pieza ya es la zona con sitio propio no se marca otra vez:
+     * dos cajas fijas con la misma geometria se tapaban entre si. */
     for (const key of ['player', 'library', 'right']) {
-      if (app.parts[key]) mark(app.parts[key], 'data-spgem-part', key);
+      const node = app.parts[key];
+      if (!node) continue;
+      const host = hostInRoot(node);
+      if (host && host.getAttribute('data-spgem-area') === key) continue;
+      mark(node, 'data-spgem-part', key);
     }
   }
 
@@ -956,6 +961,28 @@
       return key + '=' + Math.round(node.offsetWidth) + 'x' + Math.round(node.offsetHeight) + (node.id ? '#' + node.id : '');
     });
     lines.push('Piezas: ' + parts.join(' '));
+
+    /* Arbol de la biblioteca: dice como esta montada por dentro, que es lo que
+     * hace falta para colocarla como cajon sin adivinar. */
+    if (app.parts.library) {
+      lines.push('');
+      lines.push('-- biblioteca --');
+      const describe = (node, depth) => {
+        if (!node || depth > 3 || lines.length > 470) return;
+        const testid = node.getAttribute('data-testid');
+        const style = getComputedStyle(node);
+        lines.push(
+          new Array(depth + 1).join('  ') +
+            node.tagName.toLowerCase() +
+            (testid ? '[' + testid + ']' : '') +
+            ' ' + Math.round(node.offsetWidth) + 'x' + Math.round(node.offsetHeight) +
+            ' ' + style.display + '/' + style.overflowY +
+            (node.children.length ? ' >' + node.children.length : '')
+        );
+        for (const kid of [...node.children].slice(0, 6)) describe(kid, depth + 1);
+      };
+      describe(app.parts.library, 0);
+    }
 
     const inv = Spgem.inventory();
     lines.push('Elementos con data-testid: ' + Spgem.scan('[data-testid]').length);

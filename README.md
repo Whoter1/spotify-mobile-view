@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.3.5
+# Spotify Mobile View 8.3.6
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la

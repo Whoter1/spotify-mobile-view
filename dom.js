@@ -151,7 +151,9 @@
   };
 
   const TESTIDS = {
-    banner: ['top-banner', 'top-bar'],
+    /* La barra de arriba de esta version de Spotify se llama global-nav-bar;
+     * la de las anteriores, top-banner o top-bar. */
+    banner: ['top-banner', 'top-bar', 'global-nav-bar'],
     nav: ['global-nav'],
     library: ['left-sidebar'],
     main: ['main-view'],
@@ -214,16 +216,21 @@
     Spgem.stats.detect += 1;
     const parts = {};
     const keys = Object.keys(TESTIDS);
+    const claimed = new Set();
     let pending = keys.length;
     for (const node of scan('[data-testid]')) {
-      if (Spgem.isOwn(node)) continue;
+      if (Spgem.isOwn(node) || claimed.has(node)) continue;
       const id = attr(node, 'data-testid');
       if (!id) continue;
+      /* El primer nombre que encaja se queda el nodo: una barra que hace de
+       * cabecera no debe acabar marcada tambien como navegacion. */
       for (const key of keys) {
         if (parts[key]) continue;
         if (TESTIDS[key].some((want) => id === want || id.startsWith(want + '-'))) {
           parts[key] = node;
+          claimed.add(node);
           pending -= 1;
+          break;
         }
       }
       if (!pending) break;

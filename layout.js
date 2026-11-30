@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.1';
+  const VERSION = '8.3.2';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -109,7 +109,7 @@
 
   const HIDE_TEXT = /(instalar|install|descargar|download|obtener la app|get the app)/;
   const BELL_TEXT = /(notificaci|notification|avisos|amigos|friends|actividad)/;
-  const NAV_TEXT = /^(inicio|home|buscar|search|tu biblioteca|your library)$/;
+  const NAV_TEXT = /^(inicio|home|buscar|search|tu biblioteca|your library|explorar|browse|novedades|whats new)$/;
 
   /* Cada boton se mira una sola vez: leer la etiqueta y el texto de todos los
    * botones de la pagina en cada latido era el gasto mas grande. */
@@ -118,6 +118,9 @@
 
   function pruneNode(node, inBanner) {
     if (pruneHistory.has(node) || Spgem.isOwn(node)) return;
+    /* El buscador no se oculta nunca: es la puerta al campo de Spotify. */
+    const own = node.getAttribute ? node.getAttribute('data-testid') || '' : '';
+    if (own === 'search-icon' || own === 'search-input' || own === 'clear-button') return;
     const label = Spgem.norm(Spgem.labelOf(node));
     const text = Spgem.norm((node.textContent || '').trim());
     const all = (label + ' ' + text).trim();
@@ -425,24 +428,23 @@
   /* Buscar: siempre el campo de Spotify, nunca uno propio              */
   /* ------------------------------------------------------------------ */
 
-  /* En la version de escritorio el campo es un input de la barra superior.
-   * Se busca por su nombre de prueba y, si Spotify lo cambia, por su forma. */
-  const SEARCH_SELECTORS = [
-    '[data-testid="search-input"]',
-    'input[data-testid*="search" i]',
-    'input[type="search"]',
-    'input[role="searchbox"]',
-  ];
+  /* Una sola busqueda por llamada, con el nombre de prueba de Spotify y con la
+   * forma del campo por si lo cambia. */
+  const SEARCH_SELECTOR =
+    '[data-testid="search-input"],input[data-testid*="search" i],' +
+    'input[type="search"],input[role="searchbox"]';
 
   function searchInput() {
-    for (const selector of SEARCH_SELECTORS) {
-      for (const node of Spgem.scan(selector)) {
-        if (!node || Spgem.isOwn(node) || node.disabled || node.readOnly) continue;
-        if (!node.getClientRects().length) continue;
-        const style = getComputedStyle(node);
-        if (style.display === 'none' || style.visibility === 'hidden') continue;
-        return node;
-      }
+    for (const node of Spgem.scan(SEARCH_SELECTOR)) {
+      if (!node || Spgem.isOwn(node)) continue;
+      /* Solo campos de escritura: un contenedor con el mismo nombre no se
+       * puede enfocar y haria creer que la busqueda quedo lista. */
+      if (node.tagName !== 'INPUT' && node.tagName !== 'TEXTAREA') continue;
+      if (node.disabled || node.readOnly) continue;
+      if (!node.getClientRects().length) continue;
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      return node;
     }
     return null;
   }
@@ -484,8 +486,16 @@
     return null;
   }
 
-  /* Spotify pinta el campo despues de cambiar de ruta. Se espera a que exista
-   * y, si no llega, la pestana no se enciende: nada de marcar algo que no paso. */
+  /* La entrada que abre el campo: el icono de la barra, el enlace a /search o,
+   * en ultimo lugar, la entrada de navegacion. */
+  function searchEntry() {
+    const icon = document.querySelector('[data-testid="search-icon"]');
+    if (icon && !Spgem.isOwn(icon)) return icon;
+    return searchLink() || Spgem.findButton(['buscar', 'search'], app.parts.banner);
+  }
+
+  /* Spotify pinta el campo despues del clic. Se espera a que exista y, si no
+   * llega, la pestana no se enciende: nada de marcar algo que no paso. */
   function awaitSearchInput(onDone, attempt = 0) {
     const node = searchInput();
     if (node) {
@@ -501,36 +511,36 @@
   }
 
   function openSearch() {
-    /* 1. El campo ya esta en pantalla (lo normal desde Inicio): se enfoca
-     * dentro del toque y no se navega a ningun sitio. */
+    /* 1. El campo ya esta a la vista (lo normal): se enfoca dentro del toque,
+     * que es lo unico que hace que iPhone abra el teclado. */
     const node = searchInput();
     if (node && focusSearch(node)) {
       setActiveTab('search');
       return true;
     }
 
-    if (!inSearchPath()) {
-      const onReady = (found) => {
-        if (found) setActiveTab('search');
-      };
-      /* 2. Se pulsa el enlace de Spotify a /search. */
-      const link = searchLink();
-      if (link) {
-        link.click();
-        awaitSearchInput(onReady);
-        return true;
-      }
-      /* 3. Ultimo recurso: la entrada de navegacion de la barra. */
-      const button = Spgem.findButton(['buscar', 'search'], app.parts.banner);
-      if (button) {
-        button.click();
-        awaitSearchInput(onReady);
-        return true;
-      }
+    /* 2. Se abre el buscador con el control de Spotify. */
+    const entry = searchEntry();
+    if (!entry) {
+      /* 3. Sin campo y sin puerta conocida: la pagina queda como esta y la
+       * lupa no se enciende. */
+      return false;
     }
-    /* 4. Sin campo y sin forma segura de abrirlo: la pagina queda como esta y
-     * la lupa no se enciende. */
-    return false;
+    entry.click();
+
+    /* El mismo toque: si Spotify ya dejo el campo en el documento, se enfoca
+     * aqui, sin temporizadores. */
+    if (focusSearch(searchInput())) {
+      setActiveTab('search');
+      return true;
+    }
+    window.requestAnimationFrame(() => {
+      if (focusSearch(searchInput())) setActiveTab('search');
+    });
+    awaitSearchInput((found) => {
+      if (found) setActiveTab('search');
+    });
+    return true;
   }
 
   async function goTab(name) {

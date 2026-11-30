@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.3.1
+# Spotify Mobile View 8.3.2
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -8,7 +8,8 @@ coloca de otra forma.
 ## Que hace
 
 - Barra superior de Spotify recortada: sin "Instalar aplicacion", sin campana,
-  sin amigos ni actividad y sin los enlaces de navegacion.
+  sin amigos ni actividad y sin los enlaces de navegacion (Inicio, Explorar,
+  Novedades). El campo de busqueda de Spotify se queda, con su ancho.
 - Contenido a todo el ancho, sin barra de playlists a la izquierda ni panel
   derecho. Se ocultan las barras de desplazamiento.
 - Capsula flotante abajo con la cancion, los controles y el progreso. Los

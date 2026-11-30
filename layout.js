@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.4';
+  const VERSION = '8.3.5';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -917,6 +917,21 @@
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));
     lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);
+    /* Si la vista se puede arrastrar en horizontal, aqui sale quien desborda. */
+    const scroller = document.scrollingElement || HTML;
+    lines.push(
+      'Desbordes: documento ' + scroller.scrollWidth + '/' + scroller.clientWidth +
+        ' | body ' + document.body.scrollWidth + '/' + document.body.clientWidth +
+        ' | raiz ' + (app.root ? app.root.scrollWidth + '/' + app.root.clientWidth : '-')
+    );
+    if (window.visualViewport) {
+      const view = window.visualViewport;
+      lines.push(
+        'Vista visual: ' + Math.round(view.width) + 'x' + Math.round(view.height) +
+          ' | escala ' + view.scale.toFixed(2) +
+          ' | desplazada ' + Math.round(view.offsetLeft) + ',' + Math.round(view.offsetTop)
+      );
+    }
     lines.push('Tinte: ' + getComputedStyle(HTML).getPropertyValue('--spgem-tint').trim());
     lines.push('Boton de reproducir: ' + (Spgem.playButton() ? 'encontrado' : 'NO ENCONTRADO'));
     const field = searchInput();

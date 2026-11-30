@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.3';
+  const VERSION = '8.3.4';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -514,12 +514,15 @@
   }
 
   function openSearch() {
-    /* 1. El campo ya esta desplegado y se puede escribir en el: se enfoca
-     * dentro del toque, que es lo unico que hace que iPhone abra el teclado. */
+    /* 1. El campo ya esta desplegado (o ya tiene el foco): se enfoca dentro del
+     * toque, que es lo unico que hace que iPhone abra el teclado. Si ya estaba
+     * enfocado no se toca el control de Spotify, que lo plegaria. */
     const node = searchInput();
-    if (node && node.getBoundingClientRect().width >= SEARCH_MIN_WIDTH && focusSearch(node)) {
-      setActiveTab('search');
-      return true;
+    if (node && (node === document.activeElement || node.getBoundingClientRect().width >= SEARCH_MIN_WIDTH)) {
+      if (focusSearch(node)) {
+        setActiveTab('search');
+        return true;
+      }
     }
 
     /* 2. Un campo mas estrecho es el buscador plegado de Spotify: hay que

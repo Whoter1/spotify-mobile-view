@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.3.3
+# Spotify Mobile View 8.3.4
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -109,5 +109,8 @@ Con ese texto se corrige la vista sin adivinar nombres.
   se queda como esta, sin romperse.
 - Las etiquetas se comparan en castellano e ingles; en otro idioma los botones
   de Inicio y Buscar pueden no responder.
+- El zoom de pagina de Orion cambia el ancho que ve la extension: al 200% la
+  ventana de maquetacion baja a unos 490 px y Spotify pliega su buscador. La
+  extension lo despliega, pero el resto de sus piezas tambien se estrechan.
 - Con el sitio movil de Spotify (sin modo escritorio) la extension no tiene
   piezas que reordenar y no hace nada.

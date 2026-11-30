@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.0';
+  const VERSION = '8.3.1';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -421,6 +421,118 @@
     refs.lens.style.opacity = '1';
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Buscar: siempre el campo de Spotify, nunca uno propio              */
+  /* ------------------------------------------------------------------ */
+
+  /* En la version de escritorio el campo es un input de la barra superior.
+   * Se busca por su nombre de prueba y, si Spotify lo cambia, por su forma. */
+  const SEARCH_SELECTORS = [
+    '[data-testid="search-input"]',
+    'input[data-testid*="search" i]',
+    'input[type="search"]',
+    'input[role="searchbox"]',
+  ];
+
+  function searchInput() {
+    for (const selector of SEARCH_SELECTORS) {
+      for (const node of Spgem.scan(selector)) {
+        if (!node || Spgem.isOwn(node) || node.disabled || node.readOnly) continue;
+        if (!node.getClientRects().length) continue;
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        return node;
+      }
+    }
+    return null;
+  }
+
+  /* El foco tiene que ocurrir dentro del toque: en iPhone es lo unico que hace
+   * que el teclado aparezca. */
+  function focusSearch(node) {
+    if (!node || typeof node.focus !== 'function') return false;
+    try {
+      node.focus({ preventScroll: true });
+      return true;
+    } catch (error) {
+      try {
+        node.focus();
+        return true;
+      } catch (inner) {
+        return false;
+      }
+    }
+  }
+
+  const inSearchPath = () =>
+    /(?:^|\/)search(\/|$)/.test(window.location.pathname.replace(/\/+$/, ''));
+
+  /* El enlace de Spotify a la vista de busqueda, por su destino y no por el
+   * texto: un boton llamado "Buscar" puede estar en el contenido. */
+  function searchLink() {
+    const selector =
+      'a[href="/search"],a[href$="/search"],a[aria-label="Buscar" i],a[aria-label="Search" i]';
+    for (const node of Spgem.scan(selector)) {
+      if (Spgem.isOwn(node)) continue;
+      try {
+        const path = new URL(node.href, window.location.href).pathname.replace(/\/+$/, '');
+        if (/(?:^|\/)search$/.test(path)) return node;
+      } catch (error) {
+        /* enlace sin destino legible */
+      }
+    }
+    return null;
+  }
+
+  /* Spotify pinta el campo despues de cambiar de ruta. Se espera a que exista
+   * y, si no llega, la pestana no se enciende: nada de marcar algo que no paso. */
+  function awaitSearchInput(onDone, attempt = 0) {
+    const node = searchInput();
+    if (node) {
+      focusSearch(node);
+      onDone(true);
+      return;
+    }
+    if (attempt >= 40 || !isMobileView()) {
+      onDone(false);
+      return;
+    }
+    window.setTimeout(() => awaitSearchInput(onDone, attempt + 1), 100);
+  }
+
+  function openSearch() {
+    /* 1. El campo ya esta en pantalla (lo normal desde Inicio): se enfoca
+     * dentro del toque y no se navega a ningun sitio. */
+    const node = searchInput();
+    if (node && focusSearch(node)) {
+      setActiveTab('search');
+      return true;
+    }
+
+    if (!inSearchPath()) {
+      const onReady = (found) => {
+        if (found) setActiveTab('search');
+      };
+      /* 2. Se pulsa el enlace de Spotify a /search. */
+      const link = searchLink();
+      if (link) {
+        link.click();
+        awaitSearchInput(onReady);
+        return true;
+      }
+      /* 3. Ultimo recurso: la entrada de navegacion de la barra. */
+      const button = Spgem.findButton(['buscar', 'search'], app.parts.banner);
+      if (button) {
+        button.click();
+        awaitSearchInput(onReady);
+        return true;
+      }
+    }
+    /* 4. Sin campo y sin forma segura de abrirlo: la pagina queda como esta y
+     * la lupa no se enciende. */
+    return false;
+  }
+
   async function goTab(name) {
     if (name === 'library') {
       await toggleLibrary();
@@ -428,8 +540,12 @@
     }
     HTML.removeAttribute('data-spgem-library');
     HTML.removeAttribute('data-spgem-right');
-    const names = name === 'home' ? ['inicio', 'home'] : ['buscar', 'search'];
-    const button = Spgem.findButton(names, app.parts.banner) || Spgem.findButton(names);
+    if (name === 'search') {
+      /* openSearch enciende la pestana cuando el campo esta listo de verdad. */
+      openSearch();
+      return;
+    }
+    const button = Spgem.findButton(['inicio', 'home'], app.parts.banner) || Spgem.findButton(['inicio', 'home']);
     if (button) button.click();
     setActiveTab(name);
   }
@@ -788,6 +904,11 @@
     lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);
     lines.push('Tinte: ' + getComputedStyle(HTML).getPropertyValue('--spgem-tint').trim());
     lines.push('Boton de reproducir: ' + (Spgem.playButton() ? 'encontrado' : 'NO ENCONTRADO'));
+    lines.push(
+      'Buscador: campo ' + (searchInput() ? 'visible' : 'NO ENCONTRADO') +
+        ' | enlace ' + (searchLink() ? 'si' : 'no') +
+        ' | ruta ' + (inSearchPath() ? 'de busqueda' : 'otra')
+    );
     lines.push('Contenedor: ' + (app.root ? 'si, ' + app.root.children.length + ' hijos' : 'NO ENCONTRADO'));
     if (app.root) lines.push('Columnas: ' + getComputedStyle(app.root).gridTemplateColumns);
     lines.push('Medidas: ' + (sizes ? 'observador de tamano' : 'cada 4 latidos'));

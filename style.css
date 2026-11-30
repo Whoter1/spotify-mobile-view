@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.3
+/* Spotify Mobile View 8.3.1
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -218,13 +218,15 @@ html.spgem [data-spgem-root] > [data-spgem-area="main"]::before {
 /* El campo de busqueda, una pastilla de cristal que se enciende al escribir. */
 html.spgem [data-spgem-root] :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"], [role="searchbox"]) {
   box-sizing: border-box;
-  min-height: 40px;
+  min-height: 44px !important;
   padding: 0 16px !important;
   border: 1px solid rgba(255, 255, 255, .14) !important;
   border-radius: 999px !important;
   background: rgba(255, 255, 255, .08) !important;
   color: var(--spgem-ink) !important;
-  font-size: 14px !important;
+  /* 16px como minimo: por debajo, iOS amplia la pagina al enfocar el campo y
+   * el teclado aparece sobre una vista ampliada. */
+  font-size: 16px !important;
   -webkit-appearance: none;
   appearance: none;
   box-shadow:

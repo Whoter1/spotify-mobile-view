@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.6';
+  const VERSION = '8.3.7';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -570,6 +570,23 @@
     setActiveTab(name);
   }
 
+  /* Una biblioteca plegada solo dibuja iconos; la abierta escribe los nombres
+   * de las listas. Se pide texto y ancho a la vez, porque el modo carril puede
+   * dejar texto oculto dentro del boton. */
+  function libraryExpanded() {
+    const library = app.parts.library;
+    if (!library) return false;
+    let seen = 0;
+    for (const node of library.querySelectorAll('button,a,[role="button"]')) {
+      if (Spgem.isOwn(node)) continue;
+      seen += 1;
+      if (seen > 40) break;
+      const text = (node.textContent || '').trim();
+      if (text.length >= 8 && node.offsetWidth >= 120) return true;
+    }
+    return false;
+  }
+
   async function toggleLibrary() {
     const library = app.parts.library;
     if (!library) return false;
@@ -581,14 +598,15 @@
     HTML.setAttribute('data-spgem-library', 'open');
     HTML.removeAttribute('data-spgem-right');
     setActiveTab('library');
-    /* Spotify dibuja la biblioteca en iconos hasta que se le pide abrirla. */
+    /* Spotify dibuja la biblioteca en iconos hasta que se le pide abrirla. Con
+     * el carril puesto, tocar una lista solo pulsa su boton de reproducir. */
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      await sleep(attempt === 0 ? 120 : 280);
-      if (library.offsetWidth >= 160) break;
-      const button =
-        Spgem.findButton(['tu biblioteca', 'biblioteca', 'your library', 'library'], app.parts.banner) ||
-        Spgem.findButton(['tu biblioteca', 'your library']);
-      if (button) button.click();
+      await sleep(attempt === 0 ? 120 : 300);
+      if (!isMobileView() || libraryExpanded()) break;
+      const names = ['tu biblioteca', 'biblioteca', 'your library', 'library', 'abre tu biblioteca', 'open your library'];
+      const button = Spgem.findButton(names, app.parts.banner) || Spgem.findButton(names);
+      if (!button) break;
+      button.click();
     }
     return true;
   }
@@ -814,6 +832,16 @@
     if (app.root && app.root !== detected.root) app.root.removeAttribute('data-spgem-root');
     app.root = detected.root;
     app.parts = detected.parts;
+    /* En esta version la barra lateral no lleva nombre propio: se llega a ella
+     * por su pie, que si lo lleva, y se sube hasta la columna que tiene la
+     * lista. Antes se tomaba el pie por la biblioteca entera, media 0 de alto y
+     * por eso nunca se pedia abrirla. */
+    const foot = app.parts.library;
+    if (foot && /-footer$/.test(foot.getAttribute('data-testid') || '')) {
+      let node = foot;
+      while (node.parentElement && node.parentElement !== app.root) node = node.parentElement;
+      if (node && node !== app.root) app.parts.library = node;
+    }
     inferMain();
     markAreas();
     /* Sin ninguna pieza marcada no se toca el reparto de Spotify. */

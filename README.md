@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.3.6
+# Spotify Mobile View 8.3.7
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -17,7 +17,9 @@ coloca de otra forma.
   musica sigue sonando por el reproductor de Spotify.
 - Tres pestanas: Inicio, Buscar y Biblioteca, con una lente de vidrio que se
   desliza bajo la que esta activa.
-- Biblioteca y cola se abren como cajon a pantalla completa.
+- Biblioteca y cola se abren como cajon a pantalla completa. Si Spotify tiene
+  la biblioteca en modo carril (solo iconos), la extension le pide abrirla para
+  que se lean los nombres y tocar una lista la abra en vez de reproducirla.
 - Buscar: la lupa abre o enfoca el campo de busqueda nativo de Spotify. Si el
   buscador esta plegado, lo despliega con su propio control antes de enfocarlo.
   El campo pasa a ser una pastilla de cristal y las tarjetas de resultados y

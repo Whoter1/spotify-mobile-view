@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.3.2
+# Spotify Mobile View 8.3.3
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -18,10 +18,13 @@ coloca de otra forma.
 - Tres pestanas: Inicio, Buscar y Biblioteca, con una lente de vidrio que se
   desliza bajo la que esta activa.
 - Biblioteca y cola se abren como cajon a pantalla completa.
-- Buscar: la lupa abre o enfoca el campo de busqueda nativo de Spotify. El campo
-  pasa a ser una pastilla de cristal y las tarjetas de resultados y genero llevan
-  esquinas de cristal, filo de luz y muelle al tocar. Las fotos de artistas se
-  quedan redondas.
+- Buscar: la lupa abre o enfoca el campo de busqueda nativo de Spotify. Si el
+  buscador esta plegado, lo despliega con su propio control antes de enfocarlo.
+  El campo pasa a ser una pastilla de cristal y las tarjetas de resultados y
+  genero llevan esquinas de cristal, filo de luz y muelle al tocar. Las fotos de
+  artistas se quedan redondas.
+- La pagina no se arrastra en horizontal: nada de huecos vacios al mover la
+  interfaz. Lo que sobresale se recorta.
 - Al bajar por los resultados la capsula se encoge para dejar sitio y vuelve al
   subir, como las barras de iOS 26.
 - Ajustes (rueda dentada): vista app movil o clasica, cristal completo, ligero

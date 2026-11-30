@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.2';
+  const VERSION = '8.3.3';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -434,6 +434,9 @@
     '[data-testid="search-input"],input[data-testid*="search" i],' +
     'input[type="search"],input[role="searchbox"]';
 
+  /* Por debajo de este ancho el campo es el buscador plegado de Spotify. */
+  const SEARCH_MIN_WIDTH = 150;
+
   function searchInput() {
     for (const node of Spgem.scan(SEARCH_SELECTOR)) {
       if (!node || Spgem.isOwn(node)) continue;
@@ -511,28 +514,27 @@
   }
 
   function openSearch() {
-    /* 1. El campo ya esta a la vista (lo normal): se enfoca dentro del toque,
-     * que es lo unico que hace que iPhone abra el teclado. */
+    /* 1. El campo ya esta desplegado y se puede escribir en el: se enfoca
+     * dentro del toque, que es lo unico que hace que iPhone abra el teclado. */
     const node = searchInput();
-    if (node && focusSearch(node)) {
+    if (node && node.getBoundingClientRect().width >= SEARCH_MIN_WIDTH && focusSearch(node)) {
       setActiveTab('search');
       return true;
     }
 
-    /* 2. Se abre el buscador con el control de Spotify. */
+    /* 2. Un campo mas estrecho es el buscador plegado de Spotify: hay que
+     * abrirlo con su propio control, no basta con enfocarlo. */
     const entry = searchEntry();
+    if (entry) entry.click();
+
+    if (focusSearch(searchInput())) {
+      setActiveTab('search');
+      return true;
+    }
     if (!entry) {
       /* 3. Sin campo y sin puerta conocida: la pagina queda como esta y la
        * lupa no se enciende. */
       return false;
-    }
-    entry.click();
-
-    /* El mismo toque: si Spotify ya dejo el campo en el documento, se enfoca
-     * aqui, sin temporizadores. */
-    if (focusSearch(searchInput())) {
-      setActiveTab('search');
-      return true;
     }
     window.requestAnimationFrame(() => {
       if (focusSearch(searchInput())) setActiveTab('search');
@@ -914,8 +916,10 @@
     lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);
     lines.push('Tinte: ' + getComputedStyle(HTML).getPropertyValue('--spgem-tint').trim());
     lines.push('Boton de reproducir: ' + (Spgem.playButton() ? 'encontrado' : 'NO ENCONTRADO'));
+    const field = searchInput();
     lines.push(
-      'Buscador: campo ' + (searchInput() ? 'visible' : 'NO ENCONTRADO') +
+      'Buscador: campo ' +
+        (field ? Math.round(field.getBoundingClientRect().width) + 'px' : 'NO ENCONTRADO') +
         ' | enlace ' + (searchLink() ? 'si' : 'no') +
         ' | ruta ' + (inSearchPath() ? 'de busqueda' : 'otra')
     );

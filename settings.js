@@ -16,7 +16,9 @@
       const saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return out;
       if (saved.mode === 'mobile' || saved.mode === 'classic') out.mode = saved.mode;
-      if (saved.style === 'glass' || saved.style === 'solid') out.style = saved.style;
+      if (saved.style === 'glass' || saved.style === 'lite' || saved.style === 'solid') {
+        out.style = saved.style;
+      }
       if (typeof saved.textSize === 'number' && saved.textSize >= 90 && saved.textSize <= 130) {
         out.textSize = Math.round(saved.textSize);
       }

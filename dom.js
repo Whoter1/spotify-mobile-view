@@ -8,6 +8,8 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   Spgem.OWN = 'data-spgem';
+  /* Contadores para el informe: dicen cuanto trabajo hace la extension. */
+  Spgem.stats = { scan: 0, detect: 0, prune: 0, tick: 0 };
 
   /* Marca todos los nodos que crea la extension, para no confundirlos
    * con los de Spotify al buscar o al leer el informe. */
@@ -70,6 +72,7 @@
    * componentes web de Spotify. Sin ambito se busca en toda la pagina: era el
    * fallo de las versiones anteriores, que devolvian una lista vacia. */
   const scan = (selector, scope) => {
+    Spgem.stats.scan += 1;
     const root = scope || document;
     const found = [];
     if (!root || !root.querySelectorAll) return found;
@@ -156,17 +159,6 @@
     right: ['right-sidebar'],
   };
 
-  const region = (ids) => {
-    const hits = [];
-    for (const node of scan('[data-testid]')) {
-      if (Spgem.isOwn(node) || hits.includes(node)) continue;
-      const id = attr(node, 'data-testid');
-      if (!id) continue;
-      if (ids.some((want) => id === want || id.startsWith(want + '-'))) hits.push(node);
-    }
-    return hits[0] || null;
-  };
-
   /* El contenedor de la cuadricula no se busca por nombre sino por forma:
    * es el ancestro de las piezas que reparte el ancho entre sus hijos. */
   const depthOf = (node) => {
@@ -216,9 +208,26 @@
     return best;
   };
 
+  /* Una sola pasada por los data-testid de la pagina para todas las piezas:
+   * antes se barria la pagina entera seis veces por deteccion. */
   Spgem.detect = () => {
+    Spgem.stats.detect += 1;
     const parts = {};
-    for (const key of Object.keys(TESTIDS)) parts[key] = region(TESTIDS[key]);
+    const keys = Object.keys(TESTIDS);
+    let pending = keys.length;
+    for (const node of scan('[data-testid]')) {
+      if (Spgem.isOwn(node)) continue;
+      const id = attr(node, 'data-testid');
+      if (!id) continue;
+      for (const key of keys) {
+        if (parts[key]) continue;
+        if (TESTIDS[key].some((want) => id === want || id.startsWith(want + '-'))) {
+          parts[key] = node;
+          pending -= 1;
+        }
+      }
+      if (!pending) break;
+    }
     /* En escritorio el contenido tiene id="main-view" aunque no se marque. */
     if (!parts.main) {
       const byId = document.getElementById('main-view');

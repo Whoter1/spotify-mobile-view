@@ -131,7 +131,8 @@
         'Cristal',
         segmented(
           [
-            { value: 'glass', label: 'Cristal' },
+            { value: 'glass', label: 'Completo' },
+            { value: 'lite', label: 'Ligero' },
             { value: 'solid', label: 'Solido' },
           ],
           () => settings.value.style,
@@ -236,6 +237,7 @@
       el('div', {
         class: 'spgem-note',
         text:
+          'Ligero deja el desenfoque en la capsula y en la lente, y quita el de la barra, las hojas y los cajones. ' +
           'Los ajustes se guardan en este navegador. Abre Spotify con el sitio de escritorio: en Orion, menu de la pagina, Version de escritorio.',
       })
     );
@@ -337,7 +339,10 @@
     }
     if (title) title.textContent = track.title || 'Nada sonando';
     if (artist) artist.textContent = track.artist || '';
-    if (fill) fill.style.width = (track.pct === null || track.pct === undefined ? 0 : track.pct) + '%';
+    if (fill) {
+      const pct = track.pct === null || track.pct === undefined ? 0 : Math.max(0, Math.min(100, track.pct));
+      fill.style.transform = 'scaleX(' + Math.round(pct * 100) / 10000 + ')';
+    }
     if (cur) cur.textContent = formatTime(track.cur);
     if (dur) dur.textContent = formatTime(track.dur);
     if (play) {

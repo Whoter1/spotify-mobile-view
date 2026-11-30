@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.2.1
+# Spotify Mobile View 8.3
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -23,9 +23,9 @@ coloca de otra forma.
   artistas se quedan redondas.
 - Al bajar por los resultados la capsula se encoge para dejar sitio y vuelve al
   subir, como las barras de iOS 26.
-- Ajustes (rueda dentada): vista app movil o clasica, cristal o solido,
-  profundidad del vidrio del 60% al 140%, tinte de la portada o fijo y tamano
-  del texto del 90% al 130%. Se guardan en el navegador. En la vista
+- Ajustes (rueda dentada): vista app movil o clasica, cristal completo, ligero
+  o solido, profundidad del vidrio del 60% al 140%, tinte de la portada o fijo
+  y tamano del texto del 90% al 130%. Se guardan en el navegador. En la vista
   clasica la capsula se oculta, pero queda una rueda de cristal suelta abajo a
   la derecha para volver a los ajustes.
 
@@ -45,6 +45,15 @@ Cada pieza es una pila de capas, no un `rgba` con desenfoque:
 Si el navegador no tiene `backdrop-filter`, el fondo pasa a solido y el texto
 sigue siendo legible. Con `prefers-reduced-transparency` o
 `prefers-reduced-motion` el vidrio se vuelve opaco y las animaciones se apagan.
+
+### Ligero
+
+El desenfoque se queda en la capsula y en la lente: son las piezas pequenas y
+las que dan el aire de la extension. La barra de arriba, las hojas, los cajones
+y la rueda suelta pasan a vidrio tintado sin desenfoque, porque son las
+superficies grandes y las que el navegador vuelve a desenfocar cada vez que el
+contenido se mueve por detras. El vidrio compensa con un poco mas de opaco.
+La profundidad sigue mandando en lo que queda.
 
 ## Instalar
 
@@ -86,6 +95,9 @@ Con ese texto se corrige la vista sin adivinar nombres.
 
 ## Limites conocidos
 
+- La reproduccion no la pone la extension: depende de Spotify y del navegador.
+  En iPhone, la pagina de escritorio puede negarse a sonar aunque los botones
+  de la capsula pulsen los de Spotify.
 - El cristal es CSS (`backdrop-filter`), no el material de iOS.
 - Si la portada no deja leer sus pixeles por el origen de la imagen, el tinte
   se queda en el de fabrica.

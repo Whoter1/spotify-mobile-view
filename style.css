@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.0
+/* Spotify Mobile View 8.3
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -216,7 +216,7 @@ html.spgem [data-spgem-root] > [data-spgem-area="main"]::before {
 /* ------------------------------------------------- buscar y tarjetas -- */
 
 /* El campo de busqueda, una pastilla de cristal que se enciende al escribir. */
-html.spgem :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"], [role="searchbox"]) {
+html.spgem [data-spgem-root] :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"], [role="searchbox"]) {
   box-sizing: border-box;
   min-height: 40px;
   padding: 0 16px !important;
@@ -234,7 +234,7 @@ html.spgem :is(input[type="search"], input[data-testid*="search" i], input[role=
   transition: background .22s ease, box-shadow .26s ease, border-color .22s ease;
 }
 
-html.spgem :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"], [role="searchbox"]):focus {
+html.spgem [data-spgem-root] :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"], [role="searchbox"]):focus {
   background: rgba(255, 255, 255, .13) !important;
   border-color: rgba(var(--spgem-tint), .85) !important;
   outline: none !important;
@@ -244,7 +244,7 @@ html.spgem :is(input[type="search"], input[data-testid*="search" i], input[role=
     0 8px 22px rgba(0, 0, 0, .32) !important;
 }
 
-html.spgem :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"])::placeholder {
+html.spgem [data-spgem-root] :is(input[type="search"], input[data-testid*="search" i], input[role="searchbox"])::placeholder {
   color: rgba(255, 255, 255, .55) !important;
 }
 
@@ -562,12 +562,15 @@ html.spgem #spgem-progress::after {
 html.spgem #spgem-progress-fill {
   position: relative;
   z-index: 1;
-  width: 0%;
+  width: 100%;
   height: 3px;
   border-radius: 2px;
   background: linear-gradient(90deg, rgba(255, 255, 255, .82) 0%, #fff 70%, rgba(var(--spgem-tint), 1) 160%);
   box-shadow: 0 0 10px rgba(var(--spgem-tint), .8);
-  transition: width .34s cubic-bezier(.22, .9, .3, 1);
+  /* Escala en lugar de ancho: no obliga a recalcular la pagina. */
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform .34s cubic-bezier(.22, .9, .3, 1);
 }
 
 /* Las pestanas: la lente de vidrio que se desliza bajo el icono activo. */
@@ -901,11 +904,13 @@ html.spgem .spgem-full-bar::after {
 html.spgem .spgem-full-fill {
   position: relative;
   z-index: 1;
-  width: 0%;
+  width: 100%;
   height: 4px;
   border-radius: 2px;
   background: linear-gradient(90deg, rgba(255, 255, 255, .82) 0%, #fff 70%, rgba(var(--spgem-tint), 1) 160%);
   box-shadow: 0 0 12px rgba(var(--spgem-tint), .8);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
 }
 
 html.spgem .spgem-times {
@@ -946,6 +951,54 @@ html.spgem .spgem-full-controls .spgem-primary {
 
 /* ------------------------------------------------------------ variantes -- */
 
+/* Ligero: el cristal se queda donde se nota (la capsula y la lente) y las
+ * superficies grandes pasan a vidrio tintado sin desenfoque. Son justo las que
+ * cuesta repintar cuando el contenido se mueve por detras. */
+html.spgem.spgem-lite [data-spgem-root] > [data-spgem-area="banner"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .2),
+    0 6px 18px rgba(0, 0, 0, .3) !important;
+}
+
+html.spgem.spgem-lite .spgem-sheet-card,
+html.spgem.spgem-lite #spgem-gear,
+html.spgem.spgem-lite[data-spgem-library="open"] [data-spgem-root] > [data-spgem-area="library"],
+html.spgem.spgem-lite[data-spgem-right="open"] [data-spgem-root] > [data-spgem-area="right"],
+html.spgem.spgem-lite[data-spgem-library="open"] [data-spgem-part="library"],
+html.spgem.spgem-lite[data-spgem-right="open"] [data-spgem-part="right"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.spgem.spgem-lite .spgem-sheet {
+  background: rgba(5, 5, 9, .66);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* La capsula conserva su vidrio, con un desenfoque mas corto y menos sombra
+ * suelta: es la pieza que esta siempre a la vista. */
+html.spgem.spgem-lite #spgem-pill {
+  -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * .62)) saturate(1.75) brightness(1.05);
+  backdrop-filter: blur(calc(var(--spgem-blur) * .62)) saturate(1.75) brightness(1.05);
+  box-shadow:
+    0 14px 30px rgba(0, 0, 0, .46),
+    inset 0 1px 0 rgba(255, 255, 255, .3),
+    inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+
+html.spgem.spgem-lite #spgem-pill::after {
+  opacity: .03;
+}
+
+html.spgem.spgem-lite #spgem-art {
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, .4),
+    0 0 0 1px rgba(255, 255, 255, .12);
+}
+
 /* Solido: mismo dibujo, sin transparencia. */
 html.spgem.spgem-solid {
   --spgem-glass: rgba(20, 18, 27, .97);
@@ -954,9 +1007,17 @@ html.spgem.spgem-solid {
 
 html.spgem.spgem-solid #spgem-pill,
 html.spgem.spgem-solid .spgem-sheet-card,
-html.spgem.spgem-solid [data-spgem-root] > [data-spgem-area="banner"] {
+html.spgem.spgem-solid .spgem-sheet,
+html.spgem.spgem-solid #spgem-lens {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+/* La barra de arriba declara su desenfoque con !important: sin el, ni el modo
+ * solido ni la preferencia de menos transparencia la apagaban. */
+html.spgem.spgem-solid [data-spgem-root] > [data-spgem-area="banner"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* Navegadores sin backdrop-filter: fondo opaco, nunca texto ilegible. */
@@ -976,10 +1037,15 @@ html.spgem.spgem-solid [data-spgem-root] > [data-spgem-area="banner"] {
   }
   html.spgem #spgem-pill,
   html.spgem .spgem-sheet-card,
-  html.spgem [data-spgem-root] > [data-spgem-area="banner"],
+  html.spgem .spgem-sheet,
   html.spgem #spgem-lens {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  /* Esta regla tambien necesita !important: la barra pelea con la suya. */
+  html.spgem [data-spgem-root] > [data-spgem-area="banner"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }
 

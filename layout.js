@@ -8,6 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
+  const VERSION = '8.3.0';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -110,27 +111,42 @@
   const BELL_TEXT = /(notificaci|notification|avisos|amigos|friends|actividad)/;
   const NAV_TEXT = /^(inicio|home|buscar|search|tu biblioteca|your library)$/;
 
+  /* Cada boton se mira una sola vez: leer la etiqueta y el texto de todos los
+   * botones de la pagina en cada latido era el gasto mas grande. */
+  let pruneHistory = new WeakSet();
+  let pruneFullAt = 0;
+
+  function pruneNode(node, inBanner) {
+    if (pruneHistory.has(node) || Spgem.isOwn(node)) return;
+    const label = Spgem.norm(Spgem.labelOf(node));
+    const text = Spgem.norm((node.textContent || '').trim());
+    const all = (label + ' ' + text).trim();
+    if (!all) return;
+    pruneHistory.add(node);
+    const isNav = (label && NAV_TEXT.test(label)) || (text && NAV_TEXT.test(text));
+    if (!isNav && !HIDE_TEXT.test(all) && !BELL_TEXT.test(all)) return;
+    /* "Buscar" o "Inicio" tambien existen en el contenido: fuera de la barra
+     * solo se quitan pegados al borde de arriba. La medida va despues de la
+     * prueba de texto, que es la que casi siempre descarta el nodo. */
+    if (!inBanner && node.getBoundingClientRect().top > 120) return;
+    node.setAttribute('data-spgem-hide', '1');
+  }
+
   function pruneTopBar() {
     if (!isMobileView()) return;
+    Spgem.stats.prune += 1;
     /* Sin la barra marcada por Spotify, se buscan los mismos botones solo en
      * la franja de arriba de la pantalla. */
     const banner = app.parts.banner;
-    const nodes = banner
-      ? banner.querySelectorAll('button,a,[role="button"]')
-      : [...document.querySelectorAll('button,a,[role="button"]')].filter(
-          (node) => node.getBoundingClientRect().top < 80
-        );
-    for (const node of nodes) {
-      if (Spgem.isOwn(node) || node.hasAttribute('data-spgem-hide')) continue;
-      const label = Spgem.norm(Spgem.labelOf(node));
-      const text = Spgem.norm((node.textContent || '').trim());
-      const all = (label + ' ' + text).trim();
-      if (!all) continue;
-      const isNav = (label && NAV_TEXT.test(label)) || (text && NAV_TEXT.test(text));
-      if (isNav || HIDE_TEXT.test(all) || BELL_TEXT.test(all)) {
-        node.setAttribute('data-spgem-hide', '1');
-      }
+    if (banner) {
+      for (const node of banner.querySelectorAll('button,a,[role="button"]')) pruneNode(node, true);
+      return;
     }
+    const now = Date.now();
+    if (now - pruneFullAt < 2500) return;
+    pruneFullAt = now;
+    const scope = app.root || document;
+    for (const node of scope.querySelectorAll('button,a,[role="button"]')) pruneNode(node, false);
   }
 
   /* ------------------------------------------------------------------ */
@@ -326,7 +342,13 @@
 
     if (refs.fill) {
       const pct = track.pct === null ? 0 : Math.max(0, Math.min(100, track.pct));
-      refs.fill.style.width = pct + '%';
+      /* Escala en vez de ancho: no obliga a recalcular la pagina y la anima
+       * la tarjeta grafica. */
+      const scale = Math.round(pct * 100) / 10000;
+      if (refs.fillScale !== scale) {
+        refs.fillScale = scale;
+        refs.fill.style.transform = 'scaleX(' + scale + ')';
+      }
     }
   }
 
@@ -516,6 +538,10 @@
 
     const pill = el('div', { id: 'spgem-pill' }, [player, tabs]);
     document.body.appendChild(pill);
+    if (sizes) {
+      sizes.observe(pill);
+      sizes.observe(tabs);
+    }
 
     /* Rueda suelta para la vista clasica, cuando la capsula esta oculta. */
     const looseGear = el('button', { type: 'button', id: 'spgem-gear', class: 'spgem-icon-btn', 'aria-label': 'Ajustes de Liquid Glass', title: 'Ajustes de Liquid Glass' }, [
@@ -550,6 +576,22 @@
   /* Latidos seguidos sin encontrar la cuadricula: sirve para no barrer la
    * pagina entera en cada latido cuando la vista no esta. */
   let misses = 0;
+
+  /* Las medidas (alto de la capsula y de la barra) solo se leen cuando algo
+   * cambia de tamano: antes se median cuatro veces por segundo y cada medida
+   * obliga al navegador a recalcular la pagina. */
+  let measureQueued = false;
+
+  function measure() {
+    if (measureQueued) return;
+    measureQueued = true;
+    window.requestAnimationFrame(() => {
+      measureQueued = false;
+      updateHeights();
+    });
+  }
+
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
 
   function updateHeights() {
     const pill = app.refs.pill;
@@ -645,6 +687,8 @@
     }
     pruneTopBar();
     bindScroll();
+    if (sizes && app.parts.banner) sizes.observe(app.parts.banner);
+    measure();
     misses = 0;
     return true;
   }
@@ -663,22 +707,30 @@
     }
     app.root = null;
     app.parts = {};
+    /* Al soltar la pagina se olvida lo revisado: se acaban de quitar las
+     * marcas, asi que al volver hay que mirar los botones otra vez. */
+    pruneHistory = new WeakSet();
+    pruneFullAt = 0;
   }
 
   function applySettings() {
     const settings = Spgem.settings.value;
     const mobile = settings.mode === 'mobile';
+    const lite = settings.style === 'lite';
     /* La clase spgem se queda siempre: las hojas de ajustes y la rueda
      * dependen de ella. Lo que cambia es spgem-classic, que suelta la pagina. */
     HTML.classList.add('spgem');
     HTML.classList.toggle('spgem-classic', !mobile);
     HTML.classList.toggle('spgem-solid', settings.style === 'solid');
+    HTML.classList.toggle('spgem-lite', lite);
     HTML.style.setProperty('--spgem-root', (16 * settings.textSize) / 100 + 'px');
-    /* Profundidad del cristal: mueve el desenfoque y lo opaco del vidrio. */
+    /* Profundidad del cristal: mueve el desenfoque y lo opaco del vidrio. En
+     * ligero el desenfoque arranca mas corto (solo lo llevan la capsula y la
+     * lente) y el vidrio es algo mas opaco para compensar. */
     const depth = settings.depth;
-    HTML.style.setProperty('--spgem-blur', (30 * depth) / 100 + 'px');
-    HTML.style.setProperty('--spgem-alpha', String(Math.min(1, (0.44 * depth) / 100).toFixed(3)));
-    HTML.style.setProperty('--spgem-alpha-hard', String(Math.min(1, (0.84 * depth) / 100).toFixed(3)));
+    HTML.style.setProperty('--spgem-blur', ((lite ? 22 : 30) * depth) / 100 + 'px');
+    HTML.style.setProperty('--spgem-alpha', String(Math.min(1, ((lite ? 0.6 : 0.44) * depth) / 100).toFixed(3)));
+    HTML.style.setProperty('--spgem-alpha-hard', String(Math.min(1, ((lite ? 0.9 : 0.84) * depth) / 100).toFixed(3)));
     /* Tinte: el de la portada que suena o uno fijo. */
     if (settings.tint === 'fixed') {
       app.tintCover = '';
@@ -702,12 +754,12 @@
     const modeChanged = app.mode !== settings.mode;
     app.mode = settings.mode;
     if (modeChanged || !app.root) refresh();
-    updateHeights();
-    moveLens();
+    measure();
   }
 
   function tick() {
     if (!app.ready) return;
+    Spgem.stats.tick += 1;
     if (!app.root || !app.root.isConnected) {
       misses += 1;
       if (misses === 1 || misses % 4 === 0) refresh();
@@ -715,7 +767,8 @@
     pruneTopBar();
     readPlayer();
     paintTrack();
-    updateHeights();
+    /* Sin observador de tamano, la medida vuelve al latido pero espaciada. */
+    if (!sizes && Spgem.stats.tick % 4 === 0) updateHeights();
     const sheet = document.getElementById('spgem-sheet-player');
     if (sheet && sheet.style.display === 'flex' && Spgem.ui) Spgem.ui.paintPlayer();
   }
@@ -723,8 +776,13 @@
   function report() {
     const lines = [];
     const settings = Spgem.settings.value;
-    lines.push('Spotify Mobile View 8.2.1');
-    lines.push('Vista: ' + settings.mode + ' | cristal: ' + settings.style + ' | texto: ' + settings.textSize + '%');
+    const styleNames = { glass: 'completo', lite: 'ligero', solid: 'solido' };
+    lines.push('Spotify Mobile View ' + VERSION);
+    lines.push(
+      'Vista: ' + settings.mode +
+        ' | cristal: ' + (styleNames[settings.style] || settings.style) +
+        ' | profundidad: ' + settings.depth + '% | texto: ' + settings.textSize + '%'
+    );
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));
     lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);
@@ -732,6 +790,12 @@
     lines.push('Boton de reproducir: ' + (Spgem.playButton() ? 'encontrado' : 'NO ENCONTRADO'));
     lines.push('Contenedor: ' + (app.root ? 'si, ' + app.root.children.length + ' hijos' : 'NO ENCONTRADO'));
     if (app.root) lines.push('Columnas: ' + getComputedStyle(app.root).gridTemplateColumns);
+    lines.push('Medidas: ' + (sizes ? 'observador de tamano' : 'cada 4 latidos'));
+    lines.push(
+      'Trabajo: ' + Spgem.stats.tick + ' latidos, ' + Spgem.stats.detect + ' detecciones, ' +
+        Spgem.stats.prune + ' barridos de la barra, ' + Spgem.stats.scan + ' escaneos'
+    );
+    lines.push('Tintes en memoria: ' + app.tintCache.size);
 
     const parts = Object.keys(app.parts).map((key) => {
       const node = app.parts[key];

@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.8';
+  const VERSION = '8.3.9';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -96,14 +96,18 @@
        * descubierto una barra de Spotify. Solo se limpia lo que Spotify ya
        * reemplazo. */
       if (!part) continue;
-      const keep = [part, hostInRoot(part)];
-      const nodes = document.querySelectorAll(
-        '[data-spgem-area="' + key + '"],[data-spgem-part="' + key + '"]'
-      );
-      for (const node of nodes) {
-        if (keep.indexOf(node) !== -1) continue;
-        node.removeAttribute('data-spgem-area');
-        node.removeAttribute('data-spgem-part');
+      const host = hostInRoot(part);
+      /* Cada marca se limpia por su cuenta: un nodo que fue el cajon entero en
+       * la vuelta anterior tiene que soltarlo aunque hoy resulte ser la zona
+       * del contenido. Antes se conservaba por ser el host de la pieza nueva y
+       * se quedaba tapando la pagina. */
+      if (host) {
+        for (const node of document.querySelectorAll('[data-spgem-area="' + key + '"]')) {
+          if (node !== host) node.removeAttribute('data-spgem-area');
+        }
+      }
+      for (const node of document.querySelectorAll('[data-spgem-part="' + key + '"]')) {
+        if (node !== part) node.removeAttribute('data-spgem-part');
       }
     }
   }
@@ -126,6 +130,10 @@
     for (const key of ['player', 'library', 'right']) {
       const node = app.parts[key];
       if (!node) continue;
+      /* Una pieza que envuelve al contenido no se abre como cajon: taparia la
+       * pagina entera. Paso justo cuando la biblioteca se resolvio al
+       * contenedor de la aplicacion y no a la columna de la lista. */
+      if (app.parts.main && node !== app.parts.main && node.contains(app.parts.main)) continue;
       const host = hostInRoot(node);
       if (host && host.getAttribute('data-spgem-area') === key) continue;
       mark(node, 'data-spgem-part', key);
@@ -885,6 +893,22 @@
     scroller.addEventListener('scroll', onScroll, { passive: true });
   }
 
+  /* Si el contenido y la barra caen dentro del MISMO hijo de la cuadricula, la
+   * cuadricula esta tomada un nivel por encima: en el informe eso salio como la
+   * biblioteca midiendo la pantalla entera y `main` con alto cero. En un reparto
+   * de verdad cada pieza vive en su propio hijo, asi que se baja uno. */
+  function descendGrid() {
+    if (!app.root) return false;
+    const mainHost = hostInRoot(app.parts.main);
+    const bannerHost = hostInRoot(app.parts.banner);
+    if (!mainHost || !bannerHost || mainHost !== bannerHost) return false;
+    const next = mainHost;
+    if (next === app.root || next.children.length < 3) return false;
+    app.root.removeAttribute('data-spgem-root');
+    app.root = next;
+    return true;
+  }
+
   function refresh() {
     if (!isMobileView()) {
       app.root = null;
@@ -904,14 +928,30 @@
     /* En esta version la barra lateral no lleva nombre propio: se llega a ella
      * por su pie, que si lo lleva, y se sube hasta la columna que tiene la
      * lista. Antes se tomaba el pie por la biblioteca entera, media 0 de alto y
-     * por eso nunca se pedia abrirla. */
+     * por eso nunca se pedia abrirla. La subida se para en cuanto el padre ya
+     * envuelve al contenido, a la barra o al reproductor: eso ya no es la
+     * biblioteca sino la aplicacion entera, y abrirla como cajon tapaba la
+     * pagina que se acababa de abrir. */
+    inferMain();
+    descendGrid();
     const foot = app.parts.library;
     if (foot && /-footer$/.test(foot.getAttribute('data-testid') || '')) {
+      const others = [app.parts.main, app.parts.banner, app.parts.player].filter(Boolean);
       let node = foot;
-      while (node.parentElement && node.parentElement !== app.root) node = node.parentElement;
+      while (node.parentElement && node.parentElement !== app.root) {
+        const parent = node.parentElement;
+        if (others.some((part) => part !== parent && parent.contains(part))) break;
+        node = parent;
+      }
       if (node && node !== app.root) app.parts.library = node;
     }
-    inferMain();
+    /* Ultimo seguro: si el nodo que quedo como biblioteca envuelve al contenido
+     * o es el contenedor, no sirve como cajon; se suelta antes que tapar la
+     * pagina entera. */
+    const candidate = app.parts.library;
+    if (candidate && candidate !== app.parts.main && app.parts.main && candidate.contains(app.parts.main)) {
+      app.parts.library = null;
+    }
     markAreas();
     /* Sin ninguna pieza marcada no se toca el reparto de Spotify. */
     if (!app.root.querySelector(':scope > [data-spgem-area]')) {
@@ -991,7 +1031,9 @@
   }
 
   /* Al cambiar de pagina dentro de Spotify se vuelve a mirar: la vista se
-   * rehace y la extension se quedaba con las piezas anteriores. */
+   * rehace y la extension se quedaba con las piezas anteriores. El cajon se
+   * cierra solo: al tocar una lista de la biblioteca Spotify navega a ella y el
+   * cajon se quedaba encima, sin dejar ver ni tocar las canciones. */
   function watchRoute() {
     const path = window.location.pathname;
     if (path === lastPath) return;
@@ -999,7 +1041,18 @@
     lookTries = 0;
     lookWaits = 0;
     misses = 0;
+    closeDrawers();
     if (app.root) refresh();
+  }
+
+  /* Cierra biblioteca y cola y apaga la lente: se usa al cambiar de pagina. */
+  function closeDrawers() {
+    const libraryOpen = HTML.getAttribute('data-spgem-library') === 'open';
+    const rightOpen = HTML.getAttribute('data-spgem-right') === 'open';
+    if (!libraryOpen && !rightOpen) return;
+    HTML.removeAttribute('data-spgem-library');
+    HTML.removeAttribute('data-spgem-right');
+    setActiveTab('');
   }
 
   const isMobileView = () => Spgem.settings.value.mode === 'mobile';
@@ -1148,6 +1201,10 @@
     const missing = NEEDED.filter((key) => !livePart(key));
     lines.push('Piezas: ' + parts.join(' ') + (missing.length ? ' | faltan: ' + missing.join(', ') : ''));
     lines.push('Repaso de piezas: ' + lookTries + ' de ' + LOOK_MAX + ' busquedas hechas');
+    lines.push(
+      'Cajon: ' + (HTML.getAttribute('data-spgem-library') === 'open' ? 'biblioteca abierta' : 'cerrado') +
+        ' | biblioteca ' + (livePart('library') ? 'marcada' : 'sin marcar')
+    );
 
     /* Arbol de la biblioteca: dice como esta montada por dentro, que es lo que
      * hace falta para colocarla como cajon sin adivinar. */
@@ -1226,6 +1283,8 @@
     control,
     seek,
     toggleRight,
+    toggleLibrary,
+    closeDrawers,
     isReady: () => app.ready,
   };
 })();

@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.3.8
+# Spotify Mobile View 8.3.9
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -19,7 +19,11 @@ coloca de otra forma.
   desliza bajo la que esta activa.
 - Biblioteca y cola se abren como cajon a pantalla completa. Si Spotify tiene
   la biblioteca en modo carril (solo iconos), la extension le pide abrirla para
-  que se lean los nombres y tocar una lista la abra en vez de reproducirla.
+  que se lean los nombres y tocar una lista la abra en vez de reproducirla. Al
+  abrir una lista desde el cajon, el cajon se cierra solo y deja ver la pagina.
+- La biblioteca se toma como la columna de la lista, nunca como la aplicacion
+  entera: si la subida desde su pie llegara a un contenedor que ya envuelve al
+  contenido o al reproductor, se queda en el nivel anterior.
 - Spotify monta la pagina en varios pasos: la biblioteca y la barra del
   reproductor pueden aparecer despues de la primera mirada de la extension. Se
   vuelven a buscar solas, asi que en la primera entrada a la pagina no hay que

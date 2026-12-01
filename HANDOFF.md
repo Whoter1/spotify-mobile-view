@@ -1,0 +1,91 @@
+# Handoff: Spotify Mobile View — contexto para el siguiente chat
+
+Ultimo evento: version 8.3.8 publicada en `origin/main` (`9fc97a0`).
+El ZIP se genera solo con el push a `main` (flujo `zip`, job `142328144414` OK).
+Descarga: https://github.com/Whoter1/spotify-mobile-view/releases/latest/download/spotify-mobile-view.zip
+
+Archivos de la extension (todos en la raiz, sin subcarpetas):
+`manifest.json`, `style.css`, `content.js`, `dom.js`, `settings.js`, `ui.js`, `layout.js`, `README.md`.
+
+## Que se estaba arreglando
+Al entrar a `open.spotify.com` en modo escritorio desde Orion, la Biblioteca
+no se mostraba o no se abria, y la caratula junto a la reproduccion no se
+reflejaba. Recargar Spotify lo arreglaba. Ya aplicado en 8.3.8
+(`layout.js`):
+- Las 4 piezas (`main`, `banner`, `library`, `player`) se vuelven a buscar si
+  faltan o si Spotify reemplaza el nodo; sonda barata por pieza, tope 30
+  intentos (`watchParts`), mas `refresh()` en cada `toggleLibrary`.
+- Se limpian marcas viejas de nodos reemplazados (`clearStale`), que abrian un
+  segundo cajon vacio encima.
+- La caratula se lee del reproductor vivo (`playerScope` + `playerFallback`), no
+  del nodo viejo; acepta `cover-art-image`, `src`, `srcset` y fondo.
+- Al cambiar de ruta dentro de Spotify se rehace la vista (`watchRoute`).
+- El Informe dice que piezas faltan y cuentas de busquedas tardias.
+
+Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.3.9
+(pendiente de publicar: cambios sin confirmar en el arbol de trabajo).
+
+## Fallo NUEVO, confirmado con foto + informe 8.3.8 (en curso)
+Al abrir una playlist desde Inicio, la pagina de la playlist no muestra sus
+canciones para seleccionarlas. Del informe pegado por el usuario:
+- `Piezas: banner=474x34 library=490x822 player=0x0 main=474x0#main-view`
+- `main=474x0` = el contenido existe pero con alto CERO: la playlist esta ahi
+  (`playlist-page`, `track-list`, `tracklist-row x16` existen en el inventario)
+  pero invisible.
+- `-- biblioteca --` muestra que la pieza `library` es el contenedor entero
+  (490x822 con >12 hijos) y dentro lleva la barra de navegacion, el nav de la
+  biblioteca, el `topbar`, la pagina de playlist y el `now-playing-bar` con 0x0.
+  O sea: la deteccion tomo el contenedor raiz como biblioteca y el area
+  `library` tapo al area `main`.
+- Ademas: `player=0x0` (barra de Spotify con `display:none` dentro del cajon
+  por la regla `[data-spgem-part="player"] { display:none }` o altura cero) y
+  `Buscador: campo 48px` (buscador plegado de Spotify a 490 px de ancho).
+- `Desbordes: documento 800/490 | body 800/800`: algo desborda en horizontal
+  (800 px contra 490 de ventana); el informe anterior de la sesion ya mostraba
+  `Desbordes: documento 800/490`.
+- Ajustes del usuario en ese informe: vista mobile, cristal solido,
+  profundidad 70%, texto 100%, zoom 200% (ventana 490x822), ventana visual
+  escala 0.80.
+
+## Arreglo aplicado sobre 8.3.8 (8.3.9, sin publicar)
+- `refresh()`: la subida desde el pie de la biblioteca se para antes de
+  envolver al contenido, la barra o el reproductor; seguro final que suelta la
+  biblioteca si envuelve a `main` (nunca se marca como cajon algo que tape la
+  pagina).
+- `markAreas()`: una pieza que envuelve a `main` no se marca como
+  `data-spgem-part` (cajon) aunque sea la unica candidata.
+- `clearStale()`: area y parte se limpian por separado para soltar el cajon
+  viejo aunque el mismo nodo hoy sea el host de otra pieza.
+- `watchRoute()` + `closeDrawers()`: al cambiar de ruta dentro de Spotify el
+  cajon se cierra solo y la lente se apaga, para que la pagina abierta se vea.
+- `refresh()` + `descendGrid()`: si el contenido y la barra caen en el mismo
+  hijo de la cuadricula, la cuadricula estaba tomada un nivel por encima (esto
+  era el `main=474x0` del informe: toda la app en una sola caja y el contenido
+  sin alto) y se baja uno antes de marcar.
+- Versionada a 8.3.9 en `manifest.json`, `layout.js`, `style.css`, `README.md`.
+  README tambien documenta el cierre automatico del cajon.
+
+## Diagnostico probable (no verificado en Orion)
+1. `dom.js` `detect()` solo conoce `library: ['left-sidebar']`; en esta pagina
+   no hay `left-sidebar`, solo `left-sidebar-footer`, asi que la biblioteca se
+   resuelve subiendo desde el pie hasta la columna... pero el informe muestra
+   que se quedo con un ancestro demasiado alto (el contenedor con la barra, la
+   pagina y el reproductor dentro). El `foot -> columna` de `layout.js`
+   `refresh()` sube hasta `app.root` y puede pasarse si el pie esta profundo.
+2. `markAreas()` ordena `main` primero, pero si `library` es ancestro de `main`,
+   el CSS esconde `main` igual: el area `library` (o `part`) con
+   `display:flex; position:fixed` tapa el contenido aunque `main` tenga su area.
+3. Conviene: a) no aceptar como biblioteca un nodo que contenga a `main`,
+   `banner` o `player`; b) si el pie sube hasta un nodo que contiene al
+   contenido, bajar un nivel (quedarse con el hijo que contiene al pie, no con
+   el ancestro comun); c) en el informe ya hay arbol de biblioteca, usarlo.
+
+## Como seguir
+- Releer `dom.js` (funcion `detect`, `gridRoot`) y `layout.js` (`refresh`,
+  `markAreas`, `hostInRoot`, `clearStale`, `toggleLibrary`, `watchParts`) y
+  `style.css` (reglas de `data-spgem-area`/`data-spgem-part` y cajon).
+- Reproducir con el informe pegado arriba: no hay Orion ni sesion de Spotify
+  aqui, nada se ha verificado visualmente.
+- Cambios minimos, sin dependencias nuevas. Al publicar: commit + push a `main`
+  (el ZIP se regenera solo) y pasar el enlace de descarga al usuario.
+- Responder en espanol, breve y directo.

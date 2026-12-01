@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.7';
+  const VERSION = '8.3.8';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -85,9 +85,33 @@
     if (node) node.setAttribute(name, value);
   }
 
+  /* Spotify sustituye una pieza sin cambiar el contenedor. El nodo viejo puede
+   * quedarse con la marca de la vuelta anterior y abrir un segundo cajon vacio
+   * encima del nuevo, que era una de las formas de "la biblioteca no se ve".
+   * Se quitan las marcas que no son de las piezas de esta vuelta. */
+  function clearStale() {
+    for (const key of ['main', 'banner', 'library', 'right', 'player', 'nav']) {
+      const part = app.parts[key];
+      /* Sin pieza nueva no se toca la marca vieja: quitarla dejaria al
+       * descubierto una barra de Spotify. Solo se limpia lo que Spotify ya
+       * reemplazo. */
+      if (!part) continue;
+      const keep = [part, hostInRoot(part)];
+      const nodes = document.querySelectorAll(
+        '[data-spgem-area="' + key + '"],[data-spgem-part="' + key + '"]'
+      );
+      for (const node of nodes) {
+        if (keep.indexOf(node) !== -1) continue;
+        node.removeAttribute('data-spgem-area');
+        node.removeAttribute('data-spgem-part');
+      }
+    }
+  }
+
   function markAreas() {
     if (!app.root) return;
     mark(app.root, 'data-spgem-root', '1');
+    clearStale();
     /* El contenido va primero: si alguna pieza comparte contenedor con el,
      * manda el contenido y las demas se quedan donde estan. */
     const order = ['main', 'banner', 'library', 'right', 'player', 'nav'];
@@ -161,8 +185,38 @@
   /* Reproductor                                                        */
   /* ------------------------------------------------------------------ */
 
-  const playerScope = () =>
-    app.parts.player || document.querySelector('[data-testid="now-playing-widget"]') || null;
+  /* La barra del reproductor tambien cambia de nodo con la pagina ya montada.
+   * La pieza marcada solo se usa si sigue en el documento; si no, se busca la
+   * barra viva. Sin esto la caratula de la capsula se quedaba vacia hasta
+   * recargar: se leia la imagen de un nodo que Spotify ya habia tirado. */
+  let playerFallback = null;
+
+  const playerScope = () => {
+    const part = app.parts.player;
+    if (part && part.isConnected) return part;
+    if (playerFallback && playerFallback.isConnected) return playerFallback;
+    playerFallback = null;
+    for (const node of Spgem.scan('[data-testid="now-playing-bar"],[data-testid="now-playing-widget"]')) {
+      if (Spgem.isOwn(node)) continue;
+      playerFallback = node;
+      break;
+    }
+    return playerFallback;
+  };
+
+  /* Direccion de imagen utilizable: Spotify deja a veces solo el srcset, y un
+   * src vacio devuelve la direccion de la pagina. */
+  function coverUrl(value) {
+    const text = String(value || '').trim();
+    if (!text) return '';
+    if (/^(data:|blob:)/.test(text)) return text;
+    if (!/^(https?:)?\/\//.test(text) && text.charAt(0) !== '/') return '';
+    try {
+      return new URL(text, window.location.href).href;
+    } catch (error) {
+      return '';
+    }
+  }
 
   /* El control de progreso, nunca el del volumen: en la barra de Spotify
    * los dos son deslizadores y el primero del DOM no siempre es el bueno. */
@@ -216,15 +270,24 @@
     if (!scope) return;
 
     let cover = '';
-    const image = scope.querySelector('img');
-    if (image && (image.currentSrc || image.src)) cover = image.currentSrc || image.src;
+    /* Primero la caratula por su nombre de prueba: la barra de Spotify puede
+     * traer otro icono antes que ella. */
+    const image =
+      scope.querySelector('[data-testid="cover-art-image"] img, img[data-testid="cover-art-image"]') ||
+      scope.querySelector('img');
+    if (image) cover = coverUrl(image.currentSrc) || coverUrl(image.getAttribute('src'));
+    /* En la primera carga Spotify puede dejar solo el srcset: se toma su
+     * primera direccion. */
+    if (!cover && image) {
+      const set = (image.getAttribute('srcset') || '').trim();
+      if (set) cover = coverUrl(set.split(',')[0].trim().split(/\s+/)[0]);
+    }
     if (!cover) {
       for (const node of scope.querySelectorAll('[style*="background-image"]')) {
         const match = /url\(["']?([^"')]+)["']?\)/.exec(node.getAttribute('style') || '');
-        if (match) {
-          cover = match[1];
-          break;
-        }
+        if (!match) continue;
+        cover = coverUrl(match[1]);
+        if (cover) break;
       }
     }
 
@@ -574,7 +637,7 @@
    * de las listas. Se pide texto y ancho a la vez, porque el modo carril puede
    * dejar texto oculto dentro del boton. */
   function libraryExpanded() {
-    const library = app.parts.library;
+    const library = livePart('library');
     if (!library) return false;
     let seen = 0;
     for (const node of library.querySelectorAll('button,a,[role="button"]')) {
@@ -588,16 +651,20 @@
   }
 
   async function toggleLibrary() {
-    const library = app.parts.library;
-    if (!library) return false;
     if (HTML.getAttribute('data-spgem-library') === 'open') {
       HTML.removeAttribute('data-spgem-library');
       setActiveTab('');
       return true;
     }
+    /* Si Spotify todavia no dibujo la biblioteca, se busca ahora mismo: la
+     * marca queda puesta y el cajon aparece en cuanto la pieza exista. Antes
+     * la pestana no hacia nada en la primera entrada de la pagina y habia que
+     * recargar para que todo saliera. */
+    if (!livePart('library')) refresh();
     HTML.setAttribute('data-spgem-library', 'open');
     HTML.removeAttribute('data-spgem-right');
     setActiveTab('library');
+    if (!livePart('library')) return true;
     /* Spotify dibuja la biblioteca en iconos hasta que se le pide abrirla. Con
      * el carril puesto, tocar una lista solo pulsa su boton de reproducir. */
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -612,7 +679,9 @@
   }
 
   function toggleRight() {
-    if (!app.parts.right) return false;
+    /* La cola no se marca al arrancar: se busca solo cuando se pide. */
+    if (!livePart('right')) refresh();
+    if (!livePart('right')) return false;
     if (HTML.getAttribute('data-spgem-right') === 'open') {
       HTML.removeAttribute('data-spgem-right');
       return true;
@@ -857,6 +926,82 @@
     return true;
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Piezas que llegan tarde                                            */
+  /* ------------------------------------------------------------------ */
+
+  /* Spotify monta la pagina en varios pasos: en la primera entrada la
+   * biblioteca y la barra del reproductor pueden no existir cuando la extension
+   * mira, y antes se quedaban sin marcar hasta recargar. Estas cuatro se
+   * vigilan: mientras falte alguna, se vuelve a mirar. */
+  const NEEDED = ['main', 'banner', 'library', 'player'];
+  /* Tope de busquedas de una pieza que no aparece: si Spotify cambia de nombre
+   * sus piezas no se barre la pagina para siempre. */
+  const LOOK_MAX = 30;
+  let lookWaits = 0;
+  let lookTries = 0;
+  let lastPath = window.location.pathname;
+
+  const livePart = (key) => {
+    const node = app.parts[key];
+    return node && node.isConnected ? node : null;
+  };
+
+  /* Sonda barata: dice si Spotify ya dibujo la pieza que falta, por su nombre
+   * de prueba. Es una consulta por pieza, no una vuelta por la pagina. */
+  const PROBES = {
+    main: '[data-testid="main-view"],[data-testid^="main-view-"],#main-view',
+    banner: '[data-testid="top-banner"],[data-testid="top-bar"],[data-testid="global-nav-bar"]',
+    library: '[data-testid="left-sidebar"],[data-testid^="left-sidebar-"]',
+    player: '[data-testid="now-playing-bar"],[data-testid="now-playing-widget"]',
+  };
+
+  const appears = (key) => !!PROBES[key] && !!document.querySelector(PROBES[key]);
+
+  function watchParts() {
+    let detached = 0;
+    const absent = [];
+    for (const key of NEEDED) {
+      const node = app.parts[key];
+      if (!node) absent.push(key);
+      else if (!node.isConnected) detached += 1;
+    }
+    if (!absent.length && !detached) {
+      lookTries = 0;
+      lookWaits = 0;
+      return false;
+    }
+    /* Una pieza que estaba y ya no: Spotify rehizo la vista, se vuelve a
+     * repartir ya. */
+    if (detached) {
+      refresh();
+      return true;
+    }
+    /* Una pieza que nunca aparecio: la pagina no se reparte por reloj, solo
+     * cuando su sonda la ve. Un latido de por medio y un tope de intentos. */
+    if (lookTries >= LOOK_MAX || !absent.some(appears)) return false;
+    if (lookWaits > 0) {
+      lookWaits -= 1;
+      return false;
+    }
+    lookWaits = 1;
+    lookTries += 1;
+    refresh();
+    return true;
+  }
+
+  /* Al cambiar de pagina dentro de Spotify se vuelve a mirar: la vista se
+   * rehace y la extension se quedaba con las piezas anteriores. */
+  function watchRoute() {
+    const path = window.location.pathname;
+    if (path === lastPath) return;
+    lastPath = path;
+    lookTries = 0;
+    lookWaits = 0;
+    misses = 0;
+    if (app.root) refresh();
+  }
+
   const isMobileView = () => Spgem.settings.value.mode === 'mobile';
 
   /* Vista clasica: Spotify se queda como lo entrega, sin ninguna marca. */
@@ -924,10 +1069,16 @@
   function tick() {
     if (!app.ready) return;
     Spgem.stats.tick += 1;
+    watchRoute();
     if (!app.root || !app.root.isConnected) {
       misses += 1;
-      if (misses === 1 || misses % 4 === 0) refresh();
+      /* Al principio se mira cada latido: es justo cuando Spotify esta montando
+       * la pagina. Despues se espacia para no repartirla sin motivo. */
+      if (misses < 8 || misses % 4 === 0) refresh();
     } else if (app.parts.main && !app.parts.main.isConnected) refresh();
+    /* Biblioteca y reproductor que llegan tarde: se buscan de nuevo en la
+     * primera entrada de la pagina, sin tener que recargar. */
+    else watchParts();
     pruneTopBar();
     readPlayer();
     paintTrack();
@@ -986,9 +1137,17 @@
     const parts = Object.keys(app.parts).map((key) => {
       const node = app.parts[key];
       if (!node) return key + '=NO';
-      return key + '=' + Math.round(node.offsetWidth) + 'x' + Math.round(node.offsetHeight) + (node.id ? '#' + node.id : '');
+      return (
+        key + '=' + Math.round(node.offsetWidth) + 'x' + Math.round(node.offsetHeight) +
+        (node.isConnected ? '' : '(fuera)') +
+        (node.id ? '#' + node.id : '')
+      );
     });
-    lines.push('Piezas: ' + parts.join(' '));
+    /* Si falta alguna de las cuatro vigiladas, el informe lo dice: es lo que
+     * hacia que hubiera que recargar la pagina. */
+    const missing = NEEDED.filter((key) => !livePart(key));
+    lines.push('Piezas: ' + parts.join(' ') + (missing.length ? ' | faltan: ' + missing.join(', ') : ''));
+    lines.push('Repaso de piezas: ' + lookTries + ' de ' + LOOK_MAX + ' busquedas hechas');
 
     /* Arbol de la biblioteca: dice como esta montada por dentro, que es lo que
      * hace falta para colocarla como cajon sin adivinar. */

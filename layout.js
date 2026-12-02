@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.3.9';
+  const VERSION = '8.4.0';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -27,6 +27,7 @@
     tintCover: '',
     tintCache: new Map(),
     mode: '',
+    on: true,
   });
 
   /* ------------------------------------------------------------------ */
@@ -1055,7 +1056,12 @@
     setActiveTab('');
   }
 
-  const isMobileView = () => Spgem.settings.value.mode === 'mobile';
+  const isEnabled = () => Spgem.settings.value.enabled !== false;
+
+  /* Apagada se comporta como la vista clasica: la pagina vuelve a como la
+   * entrega Spotify. La diferencia es que ademas no se trabaja en ella: ni
+   * latido, ni deteccion, ni barrido de la barra. */
+  const isMobileView = () => isEnabled() && Spgem.settings.value.mode === 'mobile';
 
   /* Vista clasica: Spotify se queda como lo entrega, sin ninguna marca. */
   function releasePage() {
@@ -1077,10 +1083,13 @@
 
   function applySettings() {
     const settings = Spgem.settings.value;
-    const mobile = settings.mode === 'mobile';
+    const on = settings.enabled !== false;
+    const mobile = on && settings.mode === 'mobile';
     const lite = settings.style === 'lite';
-    /* La clase spgem se queda siempre: las hojas de ajustes y la rueda
-     * dependen de ella. Lo que cambia es spgem-classic, que suelta la pagina. */
+    /* La clase spgem se queda siempre: la rueda y las hojas dependen de ella,
+     * tambien cuando la extension esta apagada y son la unica forma de volver
+     * a encenderla desde dentro de Spotify. Lo que suelta la pagina es
+     * spgem-classic, que se pone al apagar igual que en la vista clasica. */
     HTML.classList.add('spgem');
     HTML.classList.toggle('spgem-classic', !mobile);
     HTML.classList.toggle('spgem-solid', settings.style === 'solid');
@@ -1104,23 +1113,33 @@
       app.refs.pill.style.display = mobile ? 'flex' : 'none';
       if (!mobile) app.refs.pill.classList.remove('spgem-compact');
     }
-    /* Sin la capsula la rueda no desaparece: es la unica puerta a los ajustes. */
+    /* Sin la capsula la rueda no desaparece: es la unica puerta a los ajustes
+     * desde dentro de Spotify, y tambien cuando la extension esta apagada. */
     if (app.refs.gear) app.refs.gear.style.display = mobile ? 'none' : 'inline-flex';
     if (!mobile) {
       releasePage();
       /* La hoja de ajustes se queda abierta: se esta usando para cambiar esto. */
       if (Spgem.ui) Spgem.ui.closePlayer();
     }
-    /* Solo se vuelve a buscar la cuadricula si cambio la vista o no hay
-     * ninguna: los deslizadores no deben barrer la pagina en cada tiron. */
-    const modeChanged = app.mode !== settings.mode;
+    /* Encendida late; apagada no se hace ni un escaneo. */
+    if (on && !app.timer) app.timer = window.setInterval(tick, 1000);
+    if (!on && app.timer) {
+      window.clearInterval(app.timer);
+      app.timer = 0;
+    }
+    /* Solo se vuelve a buscar la cuadricula si cambio la vista, se encendio o
+     * no hay ninguna: los deslizadores no deben barrer la pagina en cada tiron. */
+    const changed = app.mode !== settings.mode || app.on !== on;
     app.mode = settings.mode;
-    if (modeChanged || !app.root) refresh();
+    app.on = on;
+    if (on && (changed || !app.root)) refresh();
     measure();
   }
 
   function tick() {
     if (!app.ready) return;
+    /* Apagada no se trabaja: la pagina es de Spotify y de nadie mas. */
+    if (!isEnabled()) return;
     Spgem.stats.tick += 1;
     watchRoute();
     if (!app.root || !app.root.isConnected) {
@@ -1147,7 +1166,8 @@
     const styleNames = { glass: 'completo', lite: 'ligero', solid: 'solido' };
     lines.push('Spotify Mobile View ' + VERSION);
     lines.push(
-      'Vista: ' + settings.mode +
+      'Extension: ' + (settings.enabled === false ? 'APAGADA | ' : 'encendida | ') +
+        'vista: ' + settings.mode +
         ' | cristal: ' + (styleNames[settings.style] || settings.style) +
         ' | profundidad: ' + settings.depth + '% | texto: ' + settings.textSize + '%'
     );
@@ -1271,7 +1291,8 @@
     Spgem.settings.subscribe(applySettings);
     applySettings();
     app.ready = true;
-    app.timer = window.setInterval(tick, 1000);
+    /* applySettings ya arranca el latido si la extension esta encendida; aqui
+     * solo se da el primer pase. */
     tick();
   }
 

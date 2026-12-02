@@ -22,8 +22,35 @@ reflejaba. Recargar Spotify lo arreglaba. Ya aplicado en 8.3.8
 - Al cambiar de ruta dentro de Spotify se rehace la vista (`watchRoute`).
 - El Informe dice que piezas faltan y cuentas de busquedas tardias.
 
-Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.3.9
+Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.4.0
 (pendiente de publicar: cambios sin confirmar en el arbol de trabajo).
+
+## 8.4.0: panel del icono y encendido/apagado (sin verificar en Orion)
+Segun la tabla oficial de Kagi (`help.kagi.com/orion/browser-extensions/webext-api-coverage.html`)
+y las notas de Orion iOS:
+- `action.setPopup` / `browserAction.setPopup`: Orion iOS <= 1.5.6. Se usa
+  `"action": { "default_popup": "panel.html" }` en MV3.
+- El popup en iOS abre como hoja sobre la pagina desde Orion iOS 1.5.7
+  (hilo oficial #12009); antes ocupaba la pantalla entera.
+- `tabs.query` y `tabs.sendMessage`: soportados en Orion iOS.
+- `"host_permissions": ["https://open.spotify.com/*"]` para poder hablar con
+  la pestana.
+
+Archivos nuevos: `panel.html` y `panel.js` (pagina del popup). El workflow
+`extension-zip.yml` los incluye: el ZIP ya tiene nueve archivos.
+
+- `settings.js`: nuevo ajuste `enabled` (por defecto `true`) y una sola
+  validacion, `clean(patch, base)`, usada por `load`, `set` y el panel. No hay
+  preferencias duplicadas: el panel lee y escribe los mismos ajustes.
+- `content.js`: escucha `spgem:panel` (get/set) y aplica/consulta
+  `Spgem.settings`, porque el popup no puede leer el `localStorage` de Spotify.
+- `layout.js`: `isEnabled()`; apagada = vista clasica + `releasePage()` + se
+  para el latido (ni deteccion ni escaneo). La rueda `#spgem-gear` se queda
+  visible para volver a encenderla desde dentro.
+- `ui.js`: la hoja de la rueda tiene tambien Encendida/Apagada.
+- `panel.html`/`panel.js`: interruptor, vista, cristal, profundidad, tinte y
+  tamano del texto; buscar la pestana, aplicar al momento y avisar si no hay
+  ninguna pestana de Spotify abierta.
 
 ## Fallo NUEVO, confirmado con foto + informe 8.3.8 (en curso)
 Al abrir una playlist desde Inicio, la pagina de la playlist no muestra sus

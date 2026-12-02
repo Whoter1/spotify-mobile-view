@@ -114,6 +114,20 @@
 
     card.appendChild(
       field(
+        'Extension',
+        segmented(
+          [
+            { value: 'on', label: 'Encendida' },
+            { value: 'off', label: 'Apagada' },
+          ],
+          () => (settings.value.enabled === false ? 'off' : 'on'),
+          (next) => settings.set({ enabled: next === 'on' })
+        )
+      )
+    );
+
+    card.appendChild(
+      field(
         'Vista',
         segmented(
           [

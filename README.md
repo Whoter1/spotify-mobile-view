@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.3.9
+# Spotify Mobile View 8.4.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -37,11 +37,16 @@ coloca de otra forma.
   interfaz. Lo que sobresale se recorta.
 - Al bajar por los resultados la capsula se encoge para dejar sitio y vuelve al
   subir, como las barras de iOS 26.
-- Ajustes (rueda dentada): vista app movil o clasica, cristal completo, ligero
-  o solido, profundidad del vidrio del 60% al 140%, tinte de la portada o fijo
-  y tamano del texto del 90% al 130%. Se guardan en el navegador. En la vista
-  clasica la capsula se oculta, pero queda una rueda de cristal suelta abajo a
-  la derecha para volver a los ajustes.
+- Ajustes (rueda dentada): extension encendida o apagada, vista app movil o
+  clasica, cristal completo, ligero o solido, profundidad del vidrio del 60% al
+  140%, tinte de la portada o fijo y tamano del texto del 90% al 130%. Se
+  guardan en el navegador. En la vista clasica la capsula se oculta, pero queda
+  una rueda de cristal suelta abajo a la derecha para volver a los ajustes.
+- Panel del icono: en Orion, toca el icono de la extension y sale un panel con
+  el interruptor de encendida/apagada y los mismos ajustes. Los cambios se
+  aplican al momento en la pestana de Spotify, sin recargarla, y valen tambien
+  para la rueda de dentro. Apagada, Spotify se queda como lo entrega Spotify y
+  la extension deja de mirar la pagina.
 
 ## El cristal
 
@@ -71,16 +76,36 @@ La profundidad sigue mandando en lo que queda.
 
 ## Instalar
 
-1. Descarga los siete archivos de la extension (estan todos en la raiz, sin
+1. Descarga los nueve archivos de la extension (estan todos en la raiz, sin
    subcarpetas): `manifest.json`, `style.css`, `content.js`, `dom.js`,
-   `layout.js`, `settings.js` y `ui.js`.
-2. En Archivos, selecciona los siete y elige **Comprimir**.
+   `layout.js`, `settings.js`, `ui.js`, `panel.html` y `panel.js`.
+2. En Archivos, selecciona los nueve y elige **Comprimir**.
 3. En Orion, abre la pagina de extensiones y anade el zip.
 4. Abre `open.spotify.com` pidiendo el **sitio de escritorio**: menu de la
    pagina, **Version de escritorio**. Recarga la pagina.
 
 Antes de instalar esta version, quita la que tuvieras: si quedan dos activas
 se pisan entre si.
+
+## El panel del icono
+
+Con Spotify abierto, toca el icono de Spotify Mobile View en la barra de Orion.
+Sale el panel con:
+
+- **Extension**: encendida o apagada.
+- **Vista**: app movil o clasica.
+- **Cristal**: completo, ligero o solido.
+- **Profundidad**, **Tinte** y **Tamano del texto**.
+
+Los cambios se aplican al momento en la pestana de Spotify, sin recargarla, y
+se guardan en el navegador. El panel no tiene ajustes propios: lee y escribe los
+mismos que la rueda de dentro de Spotify, asi que los dos caminos siempre
+coinciden.
+
+El panel necesita Orion iOS 1.5.6 o posterior para abrirse y para hablar con la
+pestana. En versiones anteriores el icono no abre nada: usa la rueda que hay
+dentro de Spotify, que tiene los mismos ajustes. Si no hay ninguna pestana de
+Spotify abierta, el panel lo dice en vez de quedarse en blanco.
 
 ## Archivos
 
@@ -90,9 +115,10 @@ se pisan entre si.
   forma de la cuadricula y por los botones del reproductor.
 - `settings.js`: ajustes guardados.
 - `ui.js`: hojas de ajustes, informe y reproductor completo.
+- `panel.html` y `panel.js`: panel que abre el icono de Orion.
 - `layout.js`: marcado de las piezas, barra propia, tinte de la portada y
   sincronizacion con el reproductor de Spotify.
-- `content.js`: arranque.
+- `content.js`: arranque y puente con el panel.
 
 ## Si algo se ve mal
 
@@ -126,3 +152,6 @@ Con ese texto se corrige la vista sin adivinar nombres.
   extension lo despliega, pero el resto de sus piezas tambien se estrechan.
 - Con el sitio movil de Spotify (sin modo escritorio) la extension no tiene
   piezas que reordenar y no hace nada.
+- El panel del icono necesita Orion iOS 1.5.6 o posterior. En versiones
+  anteriores los ajustes se cambian con la rueda de dentro de Spotify, que
+  tiene los mismos controles.

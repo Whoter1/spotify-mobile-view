@@ -5,31 +5,39 @@
   if (!Spgem) return;
 
   const KEY = 'spgem:ajustes:v6';
-  const DEFAULTS = { mode: 'mobile', style: 'glass', textSize: 100, depth: 100, tint: 'cover' };
+  const DEFAULTS = { enabled: true, mode: 'mobile', style: 'glass', textSize: 100, depth: 100, tint: 'cover' };
   const listeners = [];
 
+  /* Una sola puerta para lo que llega de fuera: los ajustes se leen del
+   * almacenamiento y tambien pueden llegar del panel del icono, asi que se
+   * validan aqui y no en cada sitio que los escribe. */
+  const clean = (patch, base) => {
+    const out = Object.assign({}, base);
+    if (!patch || typeof patch !== 'object') return out;
+    if (typeof patch.enabled === 'boolean') out.enabled = patch.enabled;
+    if (patch.mode === 'mobile' || patch.mode === 'classic') out.mode = patch.mode;
+    if (patch.style === 'glass' || patch.style === 'lite' || patch.style === 'solid') {
+      out.style = patch.style;
+    }
+    if (typeof patch.textSize === 'number' && patch.textSize >= 90 && patch.textSize <= 130) {
+      out.textSize = Math.round(patch.textSize);
+    }
+    if (typeof patch.depth === 'number' && patch.depth >= 60 && patch.depth <= 140) {
+      out.depth = Math.round(patch.depth);
+    }
+    if (patch.tint === 'cover' || patch.tint === 'fixed') out.tint = patch.tint;
+    return out;
+  };
+
   const load = () => {
-    const out = Object.assign({}, DEFAULTS);
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return out;
-      const saved = JSON.parse(raw);
-      if (!saved || typeof saved !== 'object') return out;
-      if (saved.mode === 'mobile' || saved.mode === 'classic') out.mode = saved.mode;
-      if (saved.style === 'glass' || saved.style === 'lite' || saved.style === 'solid') {
-        out.style = saved.style;
-      }
-      if (typeof saved.textSize === 'number' && saved.textSize >= 90 && saved.textSize <= 130) {
-        out.textSize = Math.round(saved.textSize);
-      }
-      if (typeof saved.depth === 'number' && saved.depth >= 60 && saved.depth <= 140) {
-        out.depth = Math.round(saved.depth);
-      }
-      if (saved.tint === 'cover' || saved.tint === 'fixed') out.tint = saved.tint;
+      if (!raw) return Object.assign({}, DEFAULTS);
+      return clean(JSON.parse(raw), DEFAULTS);
     } catch (e) {
       /* sin ajustes guardados: se usan los de fabrica */
+      return Object.assign({}, DEFAULTS);
     }
-    return out;
   };
 
   let value = load();
@@ -57,7 +65,7 @@
       return value;
     },
     set(patch) {
-      value = Object.assign({}, value, patch);
+      value = clean(patch, value);
       save();
       notify();
     },
@@ -74,5 +82,8 @@
       };
     },
     defaults: DEFAULTS,
+    /* El panel del icono pregunta el estado entero y manda cambios sueltos:
+     * el mismo validador que usa set(), para que no haya dos criterios. */
+    clean,
   };
 })();

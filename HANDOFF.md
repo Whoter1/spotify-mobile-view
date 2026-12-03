@@ -22,8 +22,36 @@ reflejaba. Recargar Spotify lo arreglaba. Ya aplicado en 8.3.8
 - Al cambiar de ruta dentro de Spotify se rehace la vista (`watchRoute`).
 - El Informe dice que piezas faltan y cuentas de busquedas tardias.
 
-Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.4.0
+Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.5.0
 (pendiente de publicar: cambios sin confirmar en el arbol de trabajo).
+
+## 8.5.0: logo, presets y ajustes nuevos (sin verificar en Orion)
+- `icon.svg`: logo propio (dos capas de vidrio inclinadas + onda), sin marcas
+  de Spotify. El workflow lo convierte a `icon-16..128.png` con ImageMagick y
+  los mete en el manifiesto; si la conversion falla, el ZIP se genera igual
+  sin iconos. El `manifest.json` del repositorio no declara `icons`: los pone
+  el flujo al empaquetar.
+- Ajustes nuevos en `settings.js` (misma clave `spgem:ajustes:v6`, los viejos
+  siguen valiendo): `blur`, `alpha`, `tintStrength`, `legibility`, `motion`,
+  `player`, `density` (compact/normal/roomy), `controls` (full/simple),
+  `preset`. Presets: balanced, crystal, performance, accessible; tocar un
+  valor suelto deja `preset: custom`.
+- `layout.js` `applySettings`: clases `spgem-still`, `spgem-noplayer`,
+  `spgem-dense`, `spgem-roomy`, `spgem-simple`; `--spgem-blur` y
+  `--spgem-alpha` escalados por blur/alpha; `--spgem-ink-soft` por
+  legibilidad; `tintCss()` aplica la fuerza del tinte sobre el color. Botones
+  anterior/siguiente con id `spgem-prev` / `spgem-next` para poder ocultarlos.
+- `style.css`: reglas de esas clases y de los controles nuevos de la hoja
+  (`.spgem-switch`, `.spgem-section`, `.spgem-seg-wrap`).
+- `ui.js`: la hoja de la rueda tiene ahora los mismos ajustes que el panel
+  (helpers `slider`, `toggle`, `section`), con presets arriba.
+- `panel.html` / `panel.js`: panel por secciones (Presets, Apariencia, Diseño,
+  Accesibilidad), deslizadores declarados en tabla, presets y restablecer
+  como ordenes (`preset:<nombre>`, `reset`) resueltas en `content.js` para no
+  duplicar valores.
+- Workflow: convierte el SVG, reescribe los `icons` del manifiesto solo si los
+  PNG son validos y empaqueta diez archivos mas los iconos.
+
 
 ## 8.4.0: panel del icono y encendido/apagado (sin verificar en Orion)
 Segun la tabla oficial de Kagi (`help.kagi.com/orion/browser-extensions/webext-api-coverage.html`)

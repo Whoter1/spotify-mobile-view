@@ -95,6 +95,60 @@
     ]);
   }
 
+  /* Un deslizador con su valor a la derecha: los ajustes numericos son todos
+   * iguales, asi que se arman con la misma pieza. */
+  function slider(label, min, max, step, getValue, onChange) {
+    const value = el('span', { class: 'spgem-value', text: getValue() + '%' });
+    const input = el('input', {
+      type: 'range',
+      class: 'spgem-range',
+      min: String(min),
+      max: String(max),
+      step: String(step),
+      value: String(getValue()),
+      'aria-label': label,
+    });
+    input.addEventListener('input', () => {
+      value.textContent = input.value + '%';
+      onChange(Number(input.value));
+    });
+    return el('div', { class: 'spgem-field' }, [
+      el('div', { class: 'spgem-field-head' }, [
+        el('span', { class: 'spgem-label', text: label }),
+        value,
+      ]),
+      input,
+    ]);
+  }
+
+  /* Un interruptor: pastilla con la bola, igual que en el panel del icono. */
+  function toggle(label, getValue, onChange) {
+    const button = el('button', {
+      type: 'button',
+      class: 'spgem-switch',
+      role: 'switch',
+      'aria-label': label,
+    });
+    const dot = el('span');
+    button.appendChild(dot);
+    const paint = (current) => {
+      button.setAttribute('aria-checked', current ? 'true' : 'false');
+    };
+    paint(getValue());
+    button.addEventListener('click', () => {
+      const next = !getValue();
+      onChange(next);
+      paint(next);
+    });
+    return el('div', { class: 'spgem-field spgem-field-row' }, [
+      el('span', { class: 'spgem-label', text: label }),
+      button,
+    ]);
+  }
+
+  /* Un titulo de seccion: agrupa sin gastar pantalla. */
+  const section = (title) => el('p', { class: 'spgem-section', text: title });
+
   /* ------------------------------------------------------------------ */
   /* Ajustes                                                            */
   /* ------------------------------------------------------------------ */
@@ -104,6 +158,7 @@
     const card = nodes.settings.card;
     card.textContent = '';
     const settings = Spgem.settings;
+    const value = () => settings.value;
 
     card.appendChild(
       el('div', { class: 'spgem-head' }, [
@@ -111,6 +166,19 @@
         iconButton('close', 'Cerrar', () => close('spgem-sheet-settings')),
       ])
     );
+
+    const presets = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Presets' });
+    for (const name of settings.presetNames) {
+      const label = { balanced: 'Equilibrado', crystal: 'Cristal', performance: 'Rendimiento', accessible: 'Accesible' }[name] || name;
+      const button = el('button', { type: 'button', class: 'spgem-seg-item', text: label });
+      button.classList.toggle('is-on', value().preset === name);
+      button.addEventListener('click', () => {
+        settings.applyPreset(name);
+        ui.openSettings();
+      });
+      presets.appendChild(button);
+    }
+    card.appendChild(field('Preset', presets));
 
     card.appendChild(
       field(
@@ -120,11 +188,13 @@
             { value: 'on', label: 'Encendida' },
             { value: 'off', label: 'Apagada' },
           ],
-          () => (settings.value.enabled === false ? 'off' : 'on'),
+          () => (value().enabled === false ? 'off' : 'on'),
           (next) => settings.set({ enabled: next === 'on' })
         )
       )
     );
+
+    card.appendChild(section('Apariencia'));
 
     card.appendChild(
       field(
@@ -134,7 +204,7 @@
             { value: 'mobile', label: 'App movil' },
             { value: 'classic', label: 'Clasica' },
           ],
-          () => settings.value.mode,
+          () => value().mode,
           (next) => settings.set({ mode: next })
         )
       )
@@ -149,35 +219,15 @@
             { value: 'lite', label: 'Ligero' },
             { value: 'solid', label: 'Solido' },
           ],
-          () => settings.value.style,
+          () => value().style,
           (next) => settings.set({ style: next })
         )
       )
     );
 
-    const depthValue = el('span', { class: 'spgem-value', text: settings.value.depth + '%' });
-    const depthRange = el('input', {
-      type: 'range',
-      class: 'spgem-range',
-      min: '60',
-      max: '140',
-      step: '5',
-      value: String(settings.value.depth),
-      'aria-label': 'Profundidad del cristal',
-    });
-    depthRange.addEventListener('input', () => {
-      depthValue.textContent = depthRange.value + '%';
-      settings.set({ depth: Number(depthRange.value) });
-    });
-    card.appendChild(
-      el('div', { class: 'spgem-field' }, [
-        el('div', { class: 'spgem-field-head' }, [
-          el('span', { class: 'spgem-label', text: 'Profundidad' }),
-          depthValue,
-        ]),
-        depthRange,
-      ])
-    );
+    card.appendChild(slider('Profundidad', 60, 140, 5, () => value().depth, (next) => settings.set({ depth: next })));
+    card.appendChild(slider('Desenfoque', 0, 140, 5, () => value().blur, (next) => settings.set({ blur: next })));
+    card.appendChild(slider('Opacidad del vidrio', 60, 140, 5, () => value().alpha, (next) => settings.set({ alpha: next })));
 
     card.appendChild(
       field(
@@ -187,35 +237,58 @@
             { value: 'cover', label: 'Portada' },
             { value: 'fixed', label: 'Fijo' },
           ],
-          () => settings.value.tint,
+          () => value().tint,
           (next) => settings.set({ tint: next })
         )
       )
     );
-
-    const sizeValue = el('span', { class: 'spgem-value', text: settings.value.textSize + '%' });
-    const range = el('input', {
-      type: 'range',
-      class: 'spgem-range',
-      min: '90',
-      max: '130',
-      step: '5',
-      value: String(settings.value.textSize),
-      'aria-label': 'Tamano del texto',
-    });
-    range.addEventListener('input', () => {
-      sizeValue.textContent = range.value + '%';
-      settings.set({ textSize: Number(range.value) });
-    });
     card.appendChild(
-      el('div', { class: 'spgem-field' }, [
-        el('div', { class: 'spgem-field-head' }, [
-          el('span', { class: 'spgem-label', text: 'Tamano del texto' }),
-          sizeValue,
-        ]),
-        range,
-      ])
+      slider('Fuerza del tinte', 0, 140, 5, () => value().tintStrength, (next) => settings.set({ tintStrength: next }))
     );
+
+    card.appendChild(slider('Tamano del texto', 90, 130, 5, () => value().textSize, (next) => settings.set({ textSize: next })));
+    card.appendChild(
+      slider('Legibilidad', 100, 160, 5, () => value().legibility, (next) => settings.set({ legibility: next }))
+    );
+
+    card.appendChild(section('Diseño'));
+
+    card.appendChild(
+      toggle('Capsula del reproductor', () => value().player !== false, (next) => settings.set({ player: next }))
+    );
+
+    card.appendChild(
+      field(
+        'Densidad',
+        segmented(
+          [
+            { value: 'compact', label: 'Compacta' },
+            { value: 'normal', label: 'Normal' },
+            { value: 'roomy', label: 'Espaciosa' },
+          ],
+          () => value().density,
+          (next) => settings.set({ density: next })
+        )
+      )
+    );
+
+    card.appendChild(
+      field(
+        'Controles',
+        segmented(
+          [
+            { value: 'full', label: 'Completos' },
+            { value: 'simple', label: 'Minimos' },
+          ],
+          () => value().controls,
+          (next) => settings.set({ controls: next })
+        )
+      )
+    );
+
+    card.appendChild(section('Accesibilidad y rendimiento'));
+
+    card.appendChild(toggle('Movimiento', () => value().motion !== false, (next) => settings.set({ motion: next })));
 
     const report = el('pre', { class: 'spgem-report', id: 'spgem-report', text: '' });
     report.style.display = 'none';
@@ -241,7 +314,7 @@
     });
 
     resetButton.addEventListener('click', () => {
-      Spgem.settings.reset();
+      settings.reset();
       ui.openSettings();
     });
 
@@ -251,8 +324,9 @@
       el('div', {
         class: 'spgem-note',
         text:
-          'Ligero deja el desenfoque en la capsula y en la lente, y quita el de la barra, las hojas y los cajones. ' +
-          'Los ajustes se guardan en este navegador. Abre Spotify con el sitio de escritorio: en Orion, menu de la pagina, Version de escritorio.',
+          'Los mismos ajustes estan en el icono de la extension en Orion. ' +
+          'Ligero deja el desenfoque en la capsula y en la lente. ' +
+          'Abre Spotify con el sitio de escritorio: en Orion, menu de la pagina, Version de escritorio.',
       })
     );
 

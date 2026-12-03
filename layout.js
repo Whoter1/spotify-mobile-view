@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.4.0';
+  const VERSION = '8.5.0';
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -25,6 +25,7 @@
     timer: 0,
     track: { title: '', artist: '', cover: '', playing: false, pct: null, cur: null, dur: null },
     tintCover: '',
+    tintRgb: '',
     tintCache: new Map(),
     mode: '',
     on: true,
@@ -340,7 +341,32 @@
   /* Tinte del cristal: el color sale del promedio de la portada. Si la imagen
    * es de otro origen y no deja leer sus pixeles, se queda el de fabrica. */
   function applyTint(rgb) {
-    HTML.style.setProperty('--spgem-tint', rgb);
+    app.tintRgb = rgb;
+    paintTint();
+  }
+
+  /* Pinta el tinte con la fuerza puesta ahora mismo. El color base es el de la
+   * portada si se esta usando, o el fijo. */
+  function paintTint() {
+    const settings = Spgem.settings.value;
+    const base = settings.tint === 'fixed' ? TINT_FIXED : app.tintRgb || TINT_FIXED;
+    HTML.style.setProperty('--spgem-tint', tintCss(base));
+  }
+
+  /* Fuerza del tinte: 100 deja el color tal cual, por debajo lo acerca al gris
+   * (el cristal pierde color) y por encima lo separa del gris (mas vivo). Es un
+   * cambio real del color, no un valor decorativo. */
+  function tintCss(rgb) {
+    const strength = (Spgem.settings.value.tintStrength || 100) / 100;
+    const parts = String(rgb || '')
+      .split(',')
+      .map((piece) => Number(piece.trim()));
+    if (parts.length !== 3 || parts.some((value) => !Number.isFinite(value))) return rgb;
+    const mixed = parts.map((value) => {
+      const away = 128 + (value - 128) * strength;
+      return Math.max(0, Math.min(255, Math.round(away)));
+    });
+    return mixed.join(', ');
   }
 
   function tintFor(url) {
@@ -730,6 +756,8 @@
     const next = bottomButton('next', 'Siguiente', 20);
     const gear = bottomButton('gear', 'Ajustes', 20);
     play.classList.add('spgem-play');
+    prev.id = 'spgem-prev';
+    next.id = 'spgem-next';
 
     prev.addEventListener('click', () => control('prev'));
     play.addEventListener('click', () => control('play'));
@@ -796,6 +824,7 @@
       tabs: tabButtons,
       tabsEl: tabs,
       lens,
+      player,
       playing: false,
     };
   }
@@ -1094,21 +1123,38 @@
     HTML.classList.toggle('spgem-classic', !mobile);
     HTML.classList.toggle('spgem-solid', settings.style === 'solid');
     HTML.classList.toggle('spgem-lite', lite);
+    /* Ajustes que cambian la pieza sin tocar nada de Spotify: se hacen con una
+     * clase en <html> y el CSS decide que hacer. */
+    HTML.classList.toggle('spgem-still', settings.motion === false);
+    HTML.classList.toggle('spgem-noplayer', settings.player === false);
+    HTML.classList.toggle('spgem-dense', settings.density === 'compact');
+    HTML.classList.toggle('spgem-roomy', settings.density === 'roomy');
+    HTML.classList.toggle('spgem-simple', settings.controls === 'simple');
     HTML.style.setProperty('--spgem-root', (16 * settings.textSize) / 100 + 'px');
+    /* El texto secundario se aclara con la legibilidad: es el que cuesta leer
+     * sobre el vidrio. */
+    const soft = Math.min(1, (0.62 * settings.legibility) / 100).toFixed(3);
+    HTML.style.setProperty('--spgem-ink-soft', 'rgba(255, 255, 255, ' + soft + ')');
     /* Profundidad del cristal: mueve el desenfoque y lo opaco del vidrio. En
      * ligero el desenfoque arranca mas corto (solo lo llevan la capsula y la
-     * lente) y el vidrio es algo mas opaco para compensar. */
+     * lente) y el vidrio es algo mas opaco para compensar. El desenfoque y la
+     * transparencia afinan encima, sin cambiar la profundidad. */
     const depth = settings.depth;
-    HTML.style.setProperty('--spgem-blur', ((lite ? 22 : 30) * depth) / 100 + 'px');
-    HTML.style.setProperty('--spgem-alpha', String(Math.min(1, ((lite ? 0.6 : 0.44) * depth) / 100).toFixed(3)));
-    HTML.style.setProperty('--spgem-alpha-hard', String(Math.min(1, ((lite ? 0.9 : 0.84) * depth) / 100).toFixed(3)));
-    /* Tinte: el de la portada que suena o uno fijo. */
-    if (settings.tint === 'fixed') {
-      app.tintCover = '';
-      HTML.style.setProperty('--spgem-tint', TINT_FIXED);
-    } else if (!app.tintCover) {
-      HTML.style.removeProperty('--spgem-tint');
-    }
+    const blurScale = settings.blur / 100;
+    const alphaScale = settings.alpha / 100;
+    HTML.style.setProperty('--spgem-blur', (((lite ? 22 : 30) * depth) / 100) * blurScale + 'px');
+    HTML.style.setProperty(
+      '--spgem-alpha',
+      String(Math.min(1, ((lite ? 0.6 : 0.44) * depth * alphaScale) / 100).toFixed(3))
+    );
+    HTML.style.setProperty(
+      '--spgem-alpha-hard',
+      String(Math.min(1, ((lite ? 0.9 : 0.84) * depth * alphaScale) / 100).toFixed(3))
+    );
+    /* Tinte: el de la portada que suena o uno fijo. La fuerza del tinte se
+     * aplica al color, asi que hay que volver a pintarlo cuando cambia. */
+    if (settings.tint === 'fixed') app.tintCover = '';
+    paintTint();
     if (app.refs.pill) {
       app.refs.pill.style.display = mobile ? 'flex' : 'none';
       if (!mobile) app.refs.pill.classList.remove('spgem-compact');
@@ -1167,9 +1213,21 @@
     lines.push('Spotify Mobile View ' + VERSION);
     lines.push(
       'Extension: ' + (settings.enabled === false ? 'APAGADA | ' : 'encendida | ') +
-        'vista: ' + settings.mode +
+        'preset: ' + settings.preset +
+        ' | vista: ' + settings.mode +
         ' | cristal: ' + (styleNames[settings.style] || settings.style) +
         ' | profundidad: ' + settings.depth + '% | texto: ' + settings.textSize + '%'
+    );
+    lines.push(
+      'Cristal: desenfoque ' + settings.blur + '% | opacidad ' + settings.alpha +
+        '% | tinte ' + settings.tint + ' al ' + settings.tintStrength +
+        '% | legibilidad ' + settings.legibility + '%'
+    );
+    lines.push(
+      'Capsula: ' + (settings.player === false ? 'sin reproductor' : 'con reproductor') +
+        ' | densidad ' + settings.density +
+        ' | controles ' + settings.controls +
+        ' | movimiento ' + (settings.motion === false ? 'apagado' : 'encendido')
     );
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));

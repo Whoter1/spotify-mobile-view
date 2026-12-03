@@ -14,9 +14,71 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # El logo se dibuja en SVG, que es texto y se puede mantener a mano. Los
+      # iconos del manifiesto son PNG: se generan aqui. Si el conversor no esta
+      # o el resultado no es un PNG de verdad, se sigue sin iconos: el ZIP nunca
+      # se rompe por esto.
+      - name: Convertir el logo a PNG
+        run: |
+          # rsvg-convert entiende el SVG completo (degradados y recortes);
+          # ImageMagick queda de respaldo.
+          for size in 16 32 48 96 128; do
+            if command -v rsvg-convert >/dev/null 2>&1; then
+              rsvg-convert -w ${size} -h ${size} icon.svg -o icon-${size}.png || true
+            else
+              convert -background none icon.svg -resize ${size}x${size} icon-${size}.png 2>/dev/null || true
+            fi
+          done
+          python3 - <<'PY'
+          import os, struct
+          firma = b"\x89PNG\r\n\x1a\n"
+          buenos = []
+          for size in [16, 32, 48, 96, 128]:
+              ruta = "icon-%d.png" % size
+              if not os.path.exists(ruta):
+                  continue
+              with open(ruta, "rb") as f:
+                  cabecera = f.read(24)
+              # Firma correcta y ancho/alto reales, no un lienzo vacio.
+              if len(cabecera) < 24 or cabecera[:8] != firma:
+                  os.remove(ruta)
+                  continue
+              ancho, alto = struct.unpack(">II", cabecera[16:24])
+              if (ancho, alto) != (size, size):
+                  os.remove(ruta)
+                  continue
+              buenos.append(size)
+          print("PNG validos:", buenos)
+          PY
+
+      - name: Usar los PNG en el manifiesto
+        run: |
+          python3 - <<'PY'
+          import json, os
+          sizes = [16, 32, 48, 96, 128]
+          if not all(os.path.exists("icon-%d.png" % s) for s in sizes):
+              print("faltan PNG: el manifiesto se queda sin iconos")
+              raise SystemExit(0)
+          with open("manifest.json", encoding="utf-8") as f:
+              data = json.load(f)
+          data["icons"] = {str(s): "icon-%d.png" % s for s in sizes}
+          data["action"]["default_icon"] = "icon-48.png"
+          with open("manifest.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          print("manifiesto con PNG")
+          PY
+
       - name: Empaquetar la extension
         run: |
-          zip -j spotify-mobile-view.zip manifest.json style.css content.js dom.js layout.js settings.js ui.js panel.html panel.js
+          # Iconos solo si se generaron: la lista se arma aparte para que un
+          # fallo del conversor no rompa el empaquetado.
+          extra=""
+          for size in 16 32 48 96 128; do
+            if [ -f "icon-${size}.png" ]; then extra="$extra icon-${size}.png"; fi
+          done
+          zip -j spotify-mobile-view.zip \
+            manifest.json style.css content.js dom.js layout.js settings.js ui.js panel.html panel.js icon.svg $extra
 
       - name: Publicar el ZIP en la release latest
         env:

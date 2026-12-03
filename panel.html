@@ -23,8 +23,8 @@
       html, body { margin: 0; }
 
       body {
-        width: 320px;
-        padding: 14px;
+        width: 330px;
+        padding: 14px 14px 16px;
         color: var(--ink);
         font: 14px/1.35 -apple-system, ui-rounded, system-ui, sans-serif;
         -webkit-text-size-adjust: 100%;
@@ -36,24 +36,31 @@
           linear-gradient(180deg, #1b1727 0%, #0b0910 100%);
       }
 
+      /* Orion puede abrir el panel como hoja: el alto maximo evita que los
+         ajustes se salgan de la pantalla en un telefono. */
+      .scroll {
+        max-height: 560px;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        margin: 0 -4px;
+        padding: 0 4px;
+      }
+
       .head {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 11px;
         margin-bottom: 12px;
       }
 
-      .dot {
+      .logo {
         flex: 0 0 auto;
-        width: 34px;
-        height: 34px;
-        border-radius: 50%;
-        background:
-          radial-gradient(90% 90% at 30% 12%, rgba(255, 255, 255, .45) 0%, rgba(255, 255, 255, 0) 62%),
-          radial-gradient(120% 120% at 50% 130%, rgba(var(--tint), .9) 0%, rgba(var(--tint), .25) 70%);
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
         box-shadow:
-          inset 0 1px 0 rgba(255, 255, 255, .4),
-          0 6px 16px rgba(0, 0, 0, .45);
+          0 8px 20px rgba(0, 0, 0, .5),
+          inset 0 0 0 1px rgba(255, 255, 255, .12);
       }
 
       h1 {
@@ -111,6 +118,17 @@
           0 8px 20px rgba(0, 0, 0, .28);
       }
 
+      /* Titulo de seccion: agrupa los ajustes sin ocupar media pantalla. */
+      .section {
+        margin: 4px 0 -2px;
+        padding: 0 4px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: .09em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, .42);
+      }
+
       .row {
         display: flex;
         align-items: center;
@@ -124,6 +142,13 @@
         font-weight: 600;
         letter-spacing: .02em;
         color: var(--soft);
+      }
+
+      .hint {
+        margin: 0;
+        font-size: 10.5px;
+        line-height: 1.3;
+        color: rgba(255, 255, 255, .38);
       }
 
       .value {
@@ -198,6 +223,35 @@
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24);
       }
 
+      /* Presets: pastillas que se pueden envolver en dos filas. */
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .chips button {
+        flex: 1 1 44%;
+        min-height: 38px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 11px;
+        background: rgba(0, 0, 0, .3);
+        color: var(--soft);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        transition: background .2s ease, color .2s ease, transform .24s var(--spring);
+      }
+
+      .chips button:active { transform: scale(.96); }
+
+      .chips button.is-on {
+        color: #08130c;
+        background: var(--accent);
+        box-shadow: 0 4px 14px rgba(30, 215, 96, .32);
+      }
+
       input[type="range"] {
         width: 100%;
         height: 34px;
@@ -223,6 +277,21 @@
         box-shadow: 0 4px 10px rgba(0, 0, 0, .5), inset 0 -1px 2px rgba(0, 0, 0, .15);
       }
 
+      .wide {
+        width: 100%;
+        min-height: 40px;
+        border: 0;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, .1);
+        color: var(--ink);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+
+      .wide:active { background: rgba(255, 255, 255, .16); }
+
       .foot {
         margin: 12px 0 0;
         font-size: 11px;
@@ -233,85 +302,151 @@
   </head>
   <body>
     <header class="head">
-      <div class="dot" aria-hidden="true"></div>
+      <img class="logo" src="icon.svg" alt="" aria-hidden="true" />
       <div>
         <h1>Spotify Mobile View</h1>
-        <p class="version" id="version">Liquid Glass</p>
+        <p class="version" id="version">Cristal liquido</p>
       </div>
     </header>
 
     <p class="state" id="state">Buscando la pestana de Spotify...</p>
 
-    <div class="form" id="form">
-      <div class="card">
-        <div class="row">
-          <span class="label">Extension</span>
-          <button
-            type="button"
-            class="switch"
-            id="power"
-            role="switch"
-            aria-checked="true"
-            aria-label="Encender o apagar la extension"
-          ><span></span></button>
+    <div class="scroll">
+      <div class="form" id="form">
+        <div class="card">
+          <div class="row">
+            <span class="label">Extension</span>
+            <button
+              type="button"
+              class="switch"
+              id="power"
+              role="switch"
+              aria-checked="true"
+              aria-label="Encender o apagar la extension"
+            ><span></span></button>
+          </div>
         </div>
-      </div>
 
-      <div class="card stack">
-        <span class="label">Vista</span>
-        <div class="seg" id="mode" role="group" aria-label="Vista">
-          <button type="button" data-value="mobile">App movil</button>
-          <button type="button" data-value="classic">Clasica</button>
+        <p class="section">Presets</p>
+        <div class="card stack">
+          <div class="chips" id="preset" role="group" aria-label="Presets">
+            <button type="button" data-value="balanced">Equilibrado</button>
+            <button type="button" data-value="crystal">Cristal</button>
+            <button type="button" data-value="performance">Rendimiento</button>
+            <button type="button" data-value="accessible">Accesible</button>
+          </div>
+          <p class="hint">Un preset cambia varios valores a la vez. Si tocas uno a mano, queda en personalizado.</p>
         </div>
-      </div>
 
-      <div class="card stack">
-        <span class="label">Cristal</span>
-        <div class="seg" id="style" role="group" aria-label="Cristal">
-          <button type="button" data-value="glass">Completo</button>
-          <button type="button" data-value="lite">Ligero</button>
-          <button type="button" data-value="solid">Solido</button>
+        <p class="section">Apariencia</p>
+        <div class="card stack">
+          <span class="label">Vista</span>
+          <div class="seg" id="mode" role="group" aria-label="Vista">
+            <button type="button" data-value="mobile">App movil</button>
+            <button type="button" data-value="classic">Clasica</button>
+          </div>
         </div>
-      </div>
 
-      <div class="card stack">
-        <div class="row">
-          <span class="label">Profundidad</span>
-          <span class="value" id="depth-value">100%</span>
+        <div class="card stack">
+          <span class="label">Cristal</span>
+          <div class="seg" id="style" role="group" aria-label="Cristal">
+            <button type="button" data-value="glass">Completo</button>
+            <button type="button" data-value="lite">Ligero</button>
+            <button type="button" data-value="solid">Solido</button>
+          </div>
         </div>
-        <input
-          type="range"
-          id="depth"
-          min="60"
-          max="140"
-          step="5"
-          value="100"
-          aria-label="Profundidad del cristal"
-        />
-      </div>
 
-      <div class="card stack">
-        <span class="label">Tinte</span>
-        <div class="seg" id="tint" role="group" aria-label="Tinte">
-          <button type="button" data-value="cover">Portada</button>
-          <button type="button" data-value="fixed">Fijo</button>
+        <div class="card stack">
+          <div class="row">
+            <span class="label">Profundidad</span>
+            <span class="value" id="depth-value">100%</span>
+          </div>
+          <input type="range" id="depth" min="60" max="140" step="5" value="100" aria-label="Profundidad del cristal" />
         </div>
-      </div>
 
-      <div class="card stack">
-        <div class="row">
-          <span class="label">Tamano del texto</span>
-          <span class="value" id="text-value">100%</span>
+        <div class="card stack">
+          <div class="row">
+            <span class="label">Desenfoque</span>
+            <span class="value" id="blur-value">100%</span>
+          </div>
+          <input type="range" id="blur" min="0" max="140" step="5" value="100" aria-label="Intensidad del desenfoque" />
+          <p class="hint">0% deja el vidrio sin desenfoque: es lo que gasta menos.</p>
         </div>
-        <input
-          type="range"
-          id="text"
-          min="90"
-          max="130"
-          step="5"
-          value="100"
-          aria-label="Tamano del texto"
-        />
+
+        <div class="card stack">
+          <div class="row">
+            <span class="label">Opacidad del vidrio</span>
+            <span class="value" id="alpha-value">100%</span>
+          </div>
+          <input type="range" id="alpha" min="60" max="140" step="5" value="100" aria-label="Opacidad del vidrio" />
+          <p class="hint">Mas alto: menos se ve lo de atras.</p>
+        </div>
+
+        <div class="card stack">
+          <span class="label">Tinte</span>
+          <div class="seg" id="tint" role="group" aria-label="Tinte">
+            <button type="button" data-value="cover">Portada</button>
+            <button type="button" data-value="fixed">Fijo</button>
+          </div>
+          <div class="row">
+            <span class="label">Fuerza del tinte</span>
+            <span class="value" id="tintStrength-value">100%</span>
+          </div>
+          <input type="range" id="tintStrength" min="0" max="140" step="5" value="100" aria-label="Fuerza del tinte" />
+        </div>
+
+        <div class="card stack">
+          <div class="row">
+            <span class="label">Tamano del texto</span>
+            <span class="value" id="text-value">100%</span>
+          </div>
+          <input type="range" id="text" min="90" max="130" step="5" value="100" aria-label="Tamano del texto" />
+          <div class="row">
+            <span class="label">Legibilidad</span>
+            <span class="value" id="legibility-value">100%</span>
+          </div>
+          <input type="range" id="legibility" min="100" max="160" step="5" value="100" aria-label="Legibilidad del texto secundario" />
+        </div>
+
+        <p class="section">Diseño</p>
+        <div class="card stack">
+          <div class="row">
+            <span class="label">Capsula del reproductor</span>
+            <button type="button" class="switch" id="player" role="switch" aria-checked="true" aria-label="Mostrar la capsula del reproductor"><span></span></button>
+          </div>
+          <p class="hint">Apagada quedan solo las pestanas; la musica sigue sonando.</p>
+        </div>
+
+        <div class="card stack">
+          <span class="label">Densidad</span>
+          <div class="seg" id="density" role="group" aria-label="Densidad">
+            <button type="button" data-value="compact">Compacta</button>
+            <button type="button" data-value="normal">Normal</button>
+            <button type="button" data-value="roomy">Espaciosa</button>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <span class="label">Controles de la capsula</span>
+          <div class="seg" id="controls" role="group" aria-label="Controles">
+            <button type="button" data-value="full">Completos</button>
+            <button type="button" data-value="simple">Minimos</button>
+          </div>
+          <p class="hint">Minimos deja solo reproducir y la rueda de ajustes.</p>
+        </div>
+
+        <p class="section">Accesibilidad y rendimiento</p>
+        <div class="card stack">
+          <div class="row">
+            <span class="label">Movimiento</span>
+            <button type="button" class="switch" id="motion" role="switch" aria-checked="true" aria-label="Animaciones de la capsula"><span></span></button>
+          </div>
+          <p class="hint">Apagado quita muelles y transiciones, como la opcion del sistema.</p>
+        </div>
+
+        <div class="card">
+          <button type="button" class="wide" id="reset">Restablecer todo</button>
+        </div>
       </div>
     </div>
 

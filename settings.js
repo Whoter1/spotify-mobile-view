@@ -1,12 +1,96 @@
-/* Ajustes de la extension: se guardan en el navegador y avisan a la vista. */
+/* Ajustes de la extension: se guardan en el navegador y avisan a la vista.
+ * Una sola fuente para el panel del icono y para la rueda de dentro de Spotify:
+ * los dos leen y escriben este mismo objeto. */
 (() => {
   'use strict';
   const Spgem = window.Spgem;
   if (!Spgem) return;
 
+  /* La clave no cambia al añadir ajustes: los que ya estaban guardados siguen
+   * valiendo y los nuevos entran con su valor de fabrica. */
   const KEY = 'spgem:ajustes:v6';
-  const DEFAULTS = { enabled: true, mode: 'mobile', style: 'glass', textSize: 100, depth: 100, tint: 'cover' };
+
+  const DEFAULTS = {
+    enabled: true,
+    mode: 'mobile',
+    style: 'glass',
+    textSize: 100,
+    depth: 100,
+    tint: 'cover',
+    /* Afinado fino del cristal sobre la profundidad, que es la que manda. */
+    blur: 100,
+    alpha: 100,
+    tintStrength: 100,
+    legibility: 100,
+    motion: true,
+    player: true,
+    density: 'normal',
+    controls: 'full',
+    preset: 'balanced',
+  };
+
+  /* Presets: cada uno es un paquete de valores que la extension puede aplicar
+   * de verdad. Tocar un ajuste suelto deja el preset en "custom". */
+  const PRESETS = {
+    balanced: {
+      style: 'glass',
+      depth: 100,
+      blur: 100,
+      alpha: 100,
+      tintStrength: 100,
+      legibility: 100,
+      motion: true,
+      player: true,
+      density: 'normal',
+      controls: 'full',
+      textSize: 100,
+    },
+    crystal: {
+      style: 'glass',
+      depth: 125,
+      blur: 132,
+      alpha: 78,
+      tintStrength: 128,
+      legibility: 104,
+      motion: true,
+      player: true,
+      density: 'roomy',
+      controls: 'full',
+      textSize: 100,
+    },
+    performance: {
+      style: 'lite',
+      depth: 85,
+      blur: 55,
+      alpha: 118,
+      tintStrength: 88,
+      legibility: 106,
+      motion: false,
+      player: true,
+      density: 'compact',
+      controls: 'simple',
+      textSize: 100,
+    },
+    accessible: {
+      style: 'solid',
+      depth: 100,
+      blur: 60,
+      alpha: 140,
+      tintStrength: 70,
+      legibility: 146,
+      motion: false,
+      player: true,
+      density: 'roomy',
+      controls: 'full',
+      textSize: 115,
+    },
+  };
+
+  const PRESET_NAMES = Object.keys(PRESETS);
   const listeners = [];
+
+  const inRange = (value, min, max) =>
+    typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
   /* Una sola puerta para lo que llega de fuera: los ajustes se leen del
    * almacenamiento y tambien pueden llegar del panel del icono, asi que se
@@ -19,13 +103,22 @@
     if (patch.style === 'glass' || patch.style === 'lite' || patch.style === 'solid') {
       out.style = patch.style;
     }
-    if (typeof patch.textSize === 'number' && patch.textSize >= 90 && patch.textSize <= 130) {
-      out.textSize = Math.round(patch.textSize);
-    }
-    if (typeof patch.depth === 'number' && patch.depth >= 60 && patch.depth <= 140) {
-      out.depth = Math.round(patch.depth);
-    }
+    if (inRange(patch.textSize, 90, 130)) out.textSize = Math.round(patch.textSize);
+    if (inRange(patch.depth, 60, 140)) out.depth = Math.round(patch.depth);
     if (patch.tint === 'cover' || patch.tint === 'fixed') out.tint = patch.tint;
+    if (inRange(patch.blur, 0, 140)) out.blur = Math.round(patch.blur);
+    if (inRange(patch.alpha, 60, 140)) out.alpha = Math.round(patch.alpha);
+    if (inRange(patch.tintStrength, 0, 140)) out.tintStrength = Math.round(patch.tintStrength);
+    if (inRange(patch.legibility, 100, 160)) out.legibility = Math.round(patch.legibility);
+    if (typeof patch.motion === 'boolean') out.motion = patch.motion;
+    if (typeof patch.player === 'boolean') out.player = patch.player;
+    if (patch.density === 'compact' || patch.density === 'normal' || patch.density === 'roomy') {
+      out.density = patch.density;
+    }
+    if (patch.controls === 'full' || patch.controls === 'simple') out.controls = patch.controls;
+    if (patch.preset === 'custom' || PRESET_NAMES.indexOf(patch.preset) !== -1) {
+      out.preset = patch.preset;
+    }
     return out;
   };
 
@@ -33,7 +126,18 @@
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return Object.assign({}, DEFAULTS);
-      return clean(JSON.parse(raw), DEFAULTS);
+      const saved = JSON.parse(raw);
+      const out = clean(saved, DEFAULTS);
+      /* Los ajustes guardados por una version anterior no traen preset. Si sus
+       * valores ya no son los de fabrica, el preset se queda en personalizado
+       * en vez de decir "Equilibrado" sobre otra cosa. */
+      if (!saved || (saved.preset !== 'custom' && PRESET_NAMES.indexOf(saved.preset) === -1)) {
+        const same = Object.keys(DEFAULTS).every(
+          (key) => key === 'preset' || out[key] === DEFAULTS[key]
+        );
+        out.preset = same ? 'balanced' : 'custom';
+      }
+      return out;
     } catch (e) {
       /* sin ajustes guardados: se usan los de fabrica */
       return Object.assign({}, DEFAULTS);
@@ -65,7 +169,21 @@
       return value;
     },
     set(patch) {
-      value = clean(patch, value);
+      const next = clean(patch, value);
+      /* Un ajuste de apariencia deja de ser un preset: el panel lo muestra asi.
+       * Encender o apagar no cuenta como cambiar el aspecto. */
+      const keys = patch ? Object.keys(patch) : [];
+      const onlyPower = keys.every((key) => key === 'enabled' || key === 'preset');
+      if (!keys.length || (!onlyPower && patch.preset === undefined)) next.preset = 'custom';
+      value = next;
+      save();
+      notify();
+    },
+    /* Un preset escribe sus valores de una vez y se recuerda como activo. */
+    applyPreset(name) {
+      const pack = PRESETS[name];
+      if (!pack) return;
+      value = clean(Object.assign({}, pack, { preset: name }), value);
       save();
       notify();
     },
@@ -82,6 +200,8 @@
       };
     },
     defaults: DEFAULTS,
+    presets: PRESETS,
+    presetNames: PRESET_NAMES,
     /* El panel del icono pregunta el estado entero y manda cambios sueltos:
      * el mismo validador que usa set(), para que no haya dos criterios. */
     clean,

@@ -10,15 +10,43 @@
     state: $('state'),
     form: $('form'),
     power: $('power'),
+    preset: $('preset'),
     mode: $('mode'),
     style: $('style'),
     tint: $('tint'),
-    depth: $('depth'),
-    depthValue: $('depth-value'),
-    text: $('text'),
-    textValue: $('text-value'),
+    density: $('density'),
+    controls: $('controls'),
+    player: $('player'),
+    motion: $('motion'),
+    reset: $('reset'),
     version: $('version'),
   };
+
+  /* Los deslizadores se declaran una vez: clave del ajuste, casilla y etiqueta
+   * del valor. Añadir uno nuevo es una linea. */
+  const SLIDERS = [
+    { key: 'depth', input: $('depth'), value: $('depth-value') },
+    { key: 'blur', input: $('blur'), value: $('blur-value') },
+    { key: 'alpha', input: $('alpha'), value: $('alpha-value') },
+    { key: 'tintStrength', input: $('tintStrength'), value: $('tintStrength-value') },
+    { key: 'textSize', input: $('text'), value: $('text-value') },
+    { key: 'legibility', input: $('legibility'), value: $('legibility-value') },
+  ].filter((item) => item.input);
+
+  /* Los grupos de botones, igual: clave y contenedor. */
+  const GROUPS = [
+    { key: 'mode', group: nodes.mode },
+    { key: 'style', group: nodes.style },
+    { key: 'tint', group: nodes.tint },
+    { key: 'density', group: nodes.density },
+    { key: 'controls', group: nodes.controls },
+  ].filter((item) => item.group);
+
+  /* Los interruptores, por clave booleana. */
+  const SWITCHES = [
+    { key: 'player', button: nodes.player },
+    { key: 'motion', button: nodes.motion },
+  ].filter((item) => item.button);
 
   let settings = null;
   let tabId = null;
@@ -160,17 +188,21 @@
     }
   }
 
+  function setSwitch(button, on) {
+    if (button) button.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+
   function render() {
     if (!settings) return;
     const on = settings.enabled !== false;
-    if (nodes.power) nodes.power.setAttribute('aria-checked', on ? 'true' : 'false');
-    segment(nodes.mode, settings.mode);
-    segment(nodes.style, settings.style);
-    segment(nodes.tint, settings.tint);
-    if (nodes.depth) nodes.depth.value = String(settings.depth);
-    if (nodes.depthValue) nodes.depthValue.textContent = settings.depth + '%';
-    if (nodes.text) nodes.text.value = String(settings.textSize);
-    if (nodes.textValue) nodes.textValue.textContent = settings.textSize + '%';
+    setSwitch(nodes.power, on);
+    segment(nodes.preset, settings.preset);
+    for (const item of GROUPS) segment(item.group, settings[item.key]);
+    for (const item of SWITCHES) setSwitch(item.button, settings[item.key] !== false);
+    for (const item of SLIDERS) {
+      if (item.input.value !== String(settings[item.key])) item.input.value = String(settings[item.key]);
+      if (item.value) item.value.textContent = settings[item.key] + '%';
+    }
     if (nodes.form) nodes.form.classList.toggle('is-off', !on);
   }
 
@@ -202,13 +234,21 @@
     settings = Object.assign({}, settings, patch);
     render();
     queued = Object.assign({}, queued, patch);
-    if (soon) {
-      window.clearTimeout(queueTimer);
-      queueTimer = window.setTimeout(flush, 140);
-      return;
-    }
     window.clearTimeout(queueTimer);
-    queueTimer = window.setTimeout(flush, 0);
+    queueTimer = window.setTimeout(flush, soon ? 140 : 0);
+  }
+
+  /* Presets y restablecer son ordenes, no valores: la pagina las resuelve con
+   * su propia tabla, asi el panel no guarda una segunda copia de los numeros. */
+  async function order(action) {
+    try {
+      const answer = await send({ type: 'spgem:panel', action });
+      if (answer.settings) settings = answer.settings;
+      render();
+      show(answer.settings && answer.settings.enabled === false ? 'Apagada. Spotify se ve como siempre.' : 'Aplicado en Spotify.');
+    } catch (error) {
+      show('No se pudo aplicar. Recarga la pestana de Spotify y vuelve a tocar el icono.', true);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -258,31 +298,42 @@
     });
   }
 
-  for (const [group, key] of [
-    [nodes.mode, 'mode'],
-    [nodes.style, 'style'],
-    [nodes.tint, 'tint'],
-  ]) {
-    if (!group) continue;
-    group.addEventListener('click', (event) => {
+  if (nodes.preset) {
+    nodes.preset.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (!button || !settings) return;
-      if (button.dataset.value === settings[key]) return;
-      push({ [key]: button.dataset.value });
+      order('preset:' + button.dataset.value);
     });
   }
 
-  if (nodes.depth) {
-    nodes.depth.addEventListener('input', () => {
-      if (!settings) return;
-      push({ depth: Number(nodes.depth.value) }, true);
+  for (const item of GROUPS) {
+    item.group.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button || !settings) return;
+      if (button.dataset.value === settings[item.key]) return;
+      push({ [item.key]: button.dataset.value });
     });
   }
 
-  if (nodes.text) {
-    nodes.text.addEventListener('input', () => {
+  for (const item of SWITCHES) {
+    item.button.addEventListener('click', () => {
       if (!settings) return;
-      push({ textSize: Number(nodes.text.value) }, true);
+      push({ [item.key]: !(settings[item.key] !== false) });
+    });
+  }
+
+  for (const item of SLIDERS) {
+    item.input.addEventListener('input', () => {
+      if (!settings) return;
+      if (item.value) item.value.textContent = item.input.value + '%';
+      push({ [item.key]: Number(item.input.value) }, true);
+    });
+  }
+
+  if (nodes.reset) {
+    nodes.reset.addEventListener('click', () => {
+      if (!settings) return;
+      order('reset');
     });
   }
 

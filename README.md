@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.4.0
+# Spotify Mobile View 8.5.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -37,16 +37,16 @@ coloca de otra forma.
   interfaz. Lo que sobresale se recorta.
 - Al bajar por los resultados la capsula se encoge para dejar sitio y vuelve al
   subir, como las barras de iOS 26.
-- Ajustes (rueda dentada): extension encendida o apagada, vista app movil o
-  clasica, cristal completo, ligero o solido, profundidad del vidrio del 60% al
-  140%, tinte de la portada o fijo y tamano del texto del 90% al 130%. Se
-  guardan en el navegador. En la vista clasica la capsula se oculta, pero queda
-  una rueda de cristal suelta abajo a la derecha para volver a los ajustes.
-- Panel del icono: en Orion, toca el icono de la extension y sale un panel con
-  el interruptor de encendida/apagada y los mismos ajustes. Los cambios se
-  aplican al momento en la pestana de Spotify, sin recargarla, y valen tambien
-  para la rueda de dentro. Apagada, Spotify se queda como lo entrega Spotify y
-  la extension deja de mirar la pagina.
+- Ajustes en dos sitios con los mismos valores: el panel del icono en Orion y
+  la rueda dentada de dentro de Spotify. Vista app movil o clasica, cristal
+  completo, ligero o solido, profundidad del vidrio, desenfoque, opacidad,
+  tinte de la portada o fijo con su fuerza, tamano del texto, legibilidad,
+  capsula del reproductor, densidad, controles, movimiento y presets.
+- Presets: **Equilibrado**, **Cristal**, **Rendimiento** y **Accesible**
+  cambian varios valores de una vez. Tocar un ajuste suelto deja el preset en
+  personalizado, para no engañar sobre lo que esta puesto.
+- El logo de la extension (`icon.svg`) es propio: dos capas de vidrio
+  inclinadas y una onda de sonido. No usa ninguna marca de Spotify.
 
 ## El cristal
 
@@ -76,13 +76,18 @@ La profundidad sigue mandando en lo que queda.
 
 ## Instalar
 
-1. Descarga los nueve archivos de la extension (estan todos en la raiz, sin
-   subcarpetas): `manifest.json`, `style.css`, `content.js`, `dom.js`,
-   `layout.js`, `settings.js`, `ui.js`, `panel.html` y `panel.js`.
-2. En Archivos, selecciona los nueve y elige **Comprimir**.
-3. En Orion, abre la pagina de extensiones y anade el zip.
-4. Abre `open.spotify.com` pidiendo el **sitio de escritorio**: menu de la
+1. Descarga el ZIP de la release: es el camino corto y ya trae el logo y los
+   iconos que pide el manifiesto.
+2. En Orion, abre la pagina de extensiones y anade el zip.
+3. Abre `open.spotify.com` pidiendo el **sitio de escritorio**: menu de la
    pagina, **Version de escritorio**. Recarga la pagina.
+
+Si prefieres armarlo a mano, los diez archivos estan en la raiz sin
+subcarpetas: `manifest.json`, `style.css`, `content.js`, `dom.js`, `layout.js`,
+`settings.js`, `ui.js`, `panel.html`, `panel.js` e `icon.svg`. El flujo de
+GitHub añade ademas `icon-16.png` a `icon-128.png`, convertidos del SVG: son
+los que dan el icono en Orion. Sin ellos la extension funciona igual, con el
+icono de fabrica.
 
 Antes de instalar esta version, quita la que tuvieras: si quedan dos activas
 se pisan entre si.
@@ -90,12 +95,27 @@ se pisan entre si.
 ## El panel del icono
 
 Con Spotify abierto, toca el icono de Spotify Mobile View en la barra de Orion.
-Sale el panel con:
+Sale el panel, agrupado en cuatro partes:
 
-- **Extension**: encendida o apagada.
-- **Vista**: app movil o clasica.
-- **Cristal**: completo, ligero o solido.
-- **Profundidad**, **Tinte** y **Tamano del texto**.
+- **Presets**: Equilibrado, Cristal, Rendimiento y Accesible.
+- **Apariencia**: vista, cristal, profundidad, desenfoque, opacidad del vidrio,
+  tinte (portada o fijo) con su fuerza, tamano del texto y legibilidad.
+- **Diseño**: capsula del reproductor, densidad y controles de la capsula.
+- **Accesibilidad y rendimiento**: movimiento, y el boton **Restablecer todo**.
+
+Que hace cada ajuste, en corto:
+
+| Ajuste | Que cambia |
+| --- | --- |
+| Profundidad | Mueve a la vez el desenfoque y lo opaco del vidrio |
+| Desenfoque | Afina solo el desenfoque; al 0% el vidrio queda sin blur |
+| Opacidad del vidrio | Cuanto tapa lo que hay detras |
+| Fuerza del tinte | Acerca el color al gris (bajo) o lo aviva (alto) |
+| Legibilidad | Aclara el texto secundario, el que cuesta leer |
+| Capsula del reproductor | Apagada quedan solo las pestanas |
+| Densidad | Compacta, normal o espaciada: margenes de la capsula |
+| Controles | Minimos deja solo reproducir y la rueda |
+| Movimiento | Apagado quita muelles y transiciones |
 
 Los cambios se aplican al momento en la pestana de Spotify, sin recargarla, y
 se guardan en el navegador. El panel no tiene ajustes propios: lee y escribe los
@@ -113,9 +133,10 @@ Spotify abierta, el panel lo dice en vez de quedarse en blanco.
 - `style.css`: todo el aspecto (cuadricula, cristal, capsula, lente, hojas).
 - `dom.js`: utilidades y deteccion de las piezas por `data-testid`, por la
   forma de la cuadricula y por los botones del reproductor.
-- `settings.js`: ajustes guardados.
+- `settings.js`: ajustes guardados y presets.
 - `ui.js`: hojas de ajustes, informe y reproductor completo.
 - `panel.html` y `panel.js`: panel que abre el icono de Orion.
+- `icon.svg`: el logo, dibujado a mano; el flujo lo convierte a PNG.
 - `layout.js`: marcado de las piezas, barra propia, tinte de la portada y
   sincronizacion con el reproductor de Spotify.
 - `content.js`: arranque y puente con el panel.
@@ -155,3 +176,8 @@ Con ese texto se corrige la vista sin adivinar nombres.
 - El panel del icono necesita Orion iOS 1.5.6 o posterior. En versiones
   anteriores los ajustes se cambian con la rueda de dentro de Spotify, que
   tiene los mismos controles.
+- El icono de Orion sale de los PNG que el flujo convierte del SVG. Si esa
+  conversion falla en una version, se instala igual y se queda el icono de
+  fabrica: la extension no depende de ellos.
+- Los presets son combinaciones de los mismos ajustes que se pueden tocar a
+  mano; no cambian nada que no este en la lista del panel.

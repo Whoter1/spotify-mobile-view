@@ -10,18 +10,36 @@
 
   /* El panel vive en otra pagina de la extension y no puede leer el
    * localStorage de Spotify: pide el estado aqui y manda los cambios aqui.
-   * Un solo origen de los ajustes, los de settings.js. */
+   * Un solo origen de los ajustes, los de settings.js. Los presets y el
+   * restablecer se resuelven tambien aqui, con la tabla de settings.js, para
+   * que el panel no guarde una segunda copia de los valores. */
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (!message || message.type !== 'spgem:panel') return undefined;
+      const answer = (extra) => {
+        const out = { ok: true, settings: Object.assign({}, Spgem.settings.value) };
+        if (extra) Object.assign(out, extra);
+        return out;
+      };
       try {
         if (message.action === 'get') {
-          sendResponse({ ok: true, settings: Object.assign({}, Spgem.settings.value) });
+          sendResponse(answer());
           return undefined;
         }
         if (message.action === 'set' && message.patch) {
           Spgem.settings.set(message.patch);
-          sendResponse({ ok: true, settings: Object.assign({}, Spgem.settings.value) });
+          sendResponse(answer());
+          return undefined;
+        }
+        if (message.action === 'reset') {
+          Spgem.settings.reset();
+          sendResponse(answer());
+          return undefined;
+        }
+        /* Un preset llega como "preset:crystal". */
+        if (typeof message.action === 'string' && message.action.indexOf('preset:') === 0) {
+          Spgem.settings.applyPreset(message.action.slice(7));
+          sendResponse(answer());
           return undefined;
         }
         sendResponse({ ok: false, error: 'accion desconocida' });

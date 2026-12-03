@@ -15,18 +15,27 @@ jobs:
       - uses: actions/checkout@v4
 
       # El logo se dibuja en SVG, que es texto y se puede mantener a mano. Los
-      # iconos del manifiesto son PNG: se generan aqui. Si el conversor no esta
-      # o el resultado no es un PNG de verdad, se sigue sin iconos: el ZIP nunca
+      # iconos del manifiesto son PNG: se generan aqui. El runner no trae
+      # conversor de SVG, asi que se instala (librsvg es ligero); ImageMagick
+      # queda de respaldo. Si nada convierte, se sigue sin iconos: el ZIP nunca
       # se rompe por esto.
+      - name: Instalar el conversor de SVG
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq librsvg2-bin || sudo apt-get install -y -qq imagemagick || true
+          command -v rsvg-convert || command -v convert || command -v magick || echo "sin conversor: se instala sin iconos"
+
       - name: Convertir el logo a PNG
         run: |
-          # rsvg-convert entiende el SVG completo (degradados y recortes);
-          # ImageMagick queda de respaldo.
           for size in 16 32 48 96 128; do
             if command -v rsvg-convert >/dev/null 2>&1; then
               rsvg-convert -w ${size} -h ${size} icon.svg -o icon-${size}.png || true
-            else
-              convert -background none icon.svg -resize ${size}x${size} icon-${size}.png 2>/dev/null || true
+            elif command -v convert >/dev/null 2>&1; then
+              convert -background none icon.svg -resize ${size}x${size} icon-${size}.png || true
+            elif command -v magick >/dev/null 2>&1; then
+              magick -background none icon.svg -resize ${size}x${size} icon-${size}.png || true
+            elif command -v inkscape >/dev/null 2>&1; then
+              inkscape icon.svg -w ${size} -h ${size} -o icon-${size}.png || true
             fi
           done
           python3 - <<'PY'

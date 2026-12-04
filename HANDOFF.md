@@ -1,8 +1,21 @@
 # Handoff: Spotify Mobile View — contexto para el siguiente chat
 
-Ultimo evento: version 8.3.8 publicada en `origin/main` (`9fc97a0`).
-El ZIP se genera solo con el push a `main` (flujo `zip`, job `142328144414` OK).
-Descarga: https://github.com/Whoter1/spotify-mobile-view/releases/latest/download/spotify-mobile-view.zip
+Extension para Spotify Web con cristal liquido. Un solo codigo, **dos
+publicaciones** en el mismo repositorio:
+
+| Release | ZIP | Uso |
+| --- | --- | --- |
+| `latest` | `spotify-mobile-view.zip` | Celular: vista app movil |
+| `pc` | `spotify-glass-pc.zip` | Computadora: vista escritorio |
+
+- Celular: https://github.com/Whoter1/spotify-mobile-view/releases/latest/download/spotify-mobile-view.zip
+- PC: https://github.com/Whoter1/spotify-mobile-view/releases/download/pc/spotify-glass-pc.zip
+
+El flujo `.github/workflows/extension-zip.yml` empaqueta las dos en cada push a
+`main`: la de PC es la misma copia con `BUILD_MODE = 'desktop'` en
+`settings.js` y el nombre `Spotify Glass (PC)` en el manifiesto. La clave de
+localStorage cambia con la publicacion (`spgem:ajustes:v6` / `spgem:ajustes:pc:v6`),
+asi pueden convivir instaladas.
 
 Archivos de la extension (todos en la raiz, sin subcarpetas):
 `manifest.json`, `style.css`, `content.js`, `dom.js`, `settings.js`, `ui.js`, `layout.js`, `README.md`.
@@ -22,8 +35,25 @@ reflejaba. Recargar Spotify lo arreglaba. Ya aplicado en 8.3.8
 - Al cambiar de ruta dentro de Spotify se rehace la vista (`watchRoute`).
 - El Informe dice que piezas faltan y cuentas de busquedas tardias.
 
-Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.5.0
+Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.6.0
 (pendiente de publicar: cambios sin confirmar en el arbol de trabajo).
+
+## 8.6.0: vista de escritorio (sin verificar en Orion)
+- `settings.js`: `mode` acepta `desktop`; `BUILD_MODE` decide con cual arranca
+  la publicacion; la clave de localStorage depende de esa publicacion.
+- `layout.js`: `isDeskView()`, `markDesk()` y `clearMobileMarks()`. En
+  escritorio no se toca el reparto de Spotify: solo se marcan las piezas con
+  `data-spgem-desk` (banner, library, main, right, player). `refresh()` tiene su
+  rama de escritorio, `tick()` evita la deteccion por cuadricula y `watchRoute()`
+  tambien rehace la vista. `releasePage()` ahora incluye las marcas de escritorio.
+- `style.css`: bloque de escritorio al final. Devuelve el scroll normal, pinta
+  la barra de scroll, y viste banner, sidebar, contenido, panel derecho y barra
+  de reproduccion con vidrio, esquinas y tinte. Variantes solido y ligero.
+- `panel.html` / `ui.js`: la vista tiene ahora tres opciones (App movil,
+  Escritorio, Clasica).
+- Workflow: dos ZIP y dos releases en cada push.
+- El Informe añade una linea `Escritorio: marcado/SIN MARCAR | piezas ...`.
+
 
 ## 8.5.0: logo, presets y ajustes nuevos (sin verificar en Orion)
 - `icon.svg`: logo propio (dos capas de vidrio inclinadas + onda), sin marcas

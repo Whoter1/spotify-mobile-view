@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.5.0
+/* Spotify Mobile View 8.6.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -28,8 +28,10 @@
 /* ---------------------------------------------------------------- base -- */
 
 /* En la vista clasica la clase spgem sigue puesta (las hojas de ajustes la
- * necesitan), pero la pagina de Spotify no se toca: estas reglas se saltan. */
-html.spgem:not(.spgem-classic) {
+ * necesitan), pero la pagina de Spotify no se toca: estas reglas se saltan.
+ * La de escritorio tambien se salta el tamano de letra: en un monitor, cambiar
+ * el tamano raiz escala toda la interfaz de Spotify y descoloca sus paneles. */
+html.spgem:not(.spgem-classic):not(.spgem-desktop) {
   font-size: var(--spgem-root) !important;
   background:
     radial-gradient(140% 100% at 50% -18%, rgba(var(--spgem-tint), .38) 0%, rgba(0, 0, 0, 0) 58%) fixed,
@@ -1230,4 +1232,118 @@ html.spgem.spgem-roomy #spgem-controls {
 html.spgem.spgem-roomy .spgem-tab {
   padding: 8px 2px 6px;
   gap: 4px;
+}
+
+/* ------------------------------------------------------------ escritorio -- */
+
+/* En PC Spotify conserva su reparto: barra lateral, contenido, panel derecho y
+ * barra de reproduccion donde siempre. Aqui no se mueve nada de sitio ni se
+ * clava la pagina; solo se visten las piezas que marca layout.js con
+ * `data-spgem-desk`. Por eso esta vista no puede romper la maquetacion de
+ * Spotify: si una marca no llega, esa pieza se queda como estaba. */
+
+/* La pagina vuelve a desplazarse como en Spotify: en un monitor se espera la
+ * barra de scroll, y sin ella no hay ni rueda ni barra visible. */
+html.spgem.spgem-desktop {
+  overflow: visible !important;
+  overflow-x: visible !important;
+  max-width: none !important;
+  scrollbar-width: auto;
+  background:
+    radial-gradient(1400px 700px at 50% -20%, rgba(var(--spgem-tint), .3) 0%, rgba(0, 0, 0, 0) 62%) fixed,
+    linear-gradient(180deg, #16121f 0%, #0b0910 100%) fixed !important;
+}
+
+html.spgem.spgem-desktop body {
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+html.spgem.spgem-desktop ::-webkit-scrollbar {
+  width: 10px !important;
+  height: 10px !important;
+  background: transparent !important;
+}
+
+html.spgem.spgem-desktop ::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35);
+}
+
+html.spgem.spgem-desktop ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, .26);
+}
+
+/* Barra de arriba: el mismo vidrio de la vista movil, sin cambiar su alto. */
+html.spgem.spgem-desktop [data-spgem-desk="banner"] {
+  background:
+    radial-gradient(120% 160% at 12% -40%, rgba(var(--spgem-tint), .4) 0%, rgba(var(--spgem-tint), 0) 60%),
+    var(--spgem-glass) !important;
+  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.7) !important;
+  backdrop-filter: blur(var(--spgem-blur)) saturate(1.7) !important;
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, .08),
+    0 8px 24px rgba(0, 0, 0, .36) !important;
+}
+
+/* Los tres paneles grandes: esquinas de cristal, filo de un pixel y sombra de
+ * profundidad. Sin tocar margenes ni anchos: Spotify sigue mandando. */
+html.spgem.spgem-desktop [data-spgem-desk="library"],
+html.spgem.spgem-desktop [data-spgem-desk="main"],
+html.spgem.spgem-desktop [data-spgem-desk="right"] {
+  border-radius: 16px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 42%),
+    rgba(20, 18, 27, .34) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .07),
+    0 10px 30px rgba(0, 0, 0, .34) !important;
+}
+
+html.spgem.spgem-desktop [data-spgem-desk="main"] {
+  background:
+    radial-gradient(120% 60% at 20% -10%, rgba(var(--spgem-tint), .16) 0%, rgba(var(--spgem-tint), 0) 60%),
+    rgba(18, 16, 24, .42) !important;
+}
+
+/* La barra de reproduccion, la pieza mas a la vista de todas. */
+html.spgem.spgem-desktop [data-spgem-desk="player"] {
+  background:
+    radial-gradient(90% 220% at 18% -60%, rgba(var(--spgem-tint), .5) 0%, rgba(var(--spgem-tint), 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 40%),
+    var(--spgem-glass-hard) !important;
+  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.8) !important;
+  backdrop-filter: blur(var(--spgem-blur)) saturate(1.8) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .16),
+    0 -10px 30px rgba(0, 0, 0, .4) !important;
+}
+
+/* La columna del buscador no se toca aqui: en PC ya tiene su ancho y su sitio. */
+
+/* Solido tambien en escritorio. */
+html.spgem.spgem-desktop.spgem-solid [data-spgem-desk] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.spgem.spgem-desktop.spgem-solid [data-spgem-desk="library"],
+html.spgem.spgem-desktop.spgem-solid [data-spgem-desk="main"],
+html.spgem.spgem-desktop.spgem-solid [data-spgem-desk="right"] {
+  background: rgba(21, 19, 28, .97) !important;
+}
+
+/* Ligero: el desenfoque se queda donde esta siempre a la vista. */
+html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="banner"],
+html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="library"],
+html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="main"],
+html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="right"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="player"] {
+  -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * .62)) saturate(1.75) !important;
+  backdrop-filter: blur(calc(var(--spgem-blur) * .62)) saturate(1.75) !important;
 }

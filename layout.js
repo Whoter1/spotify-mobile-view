@@ -8,7 +8,16 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.5.0';
+  const VERSION = '8.6.0';
+  /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
+   * el informe debe decirlo, para no confundir los dos ZIP. */
+  const EXT_NAME = (() => {
+    try {
+      return (chrome.runtime.getManifest() || {}).name || 'Spotify Mobile View';
+    } catch (error) {
+      return 'Spotify Mobile View';
+    }
+  })();
   const HTML = document.documentElement;
   const TINT_FIXED = '118, 96, 214';
 
@@ -29,6 +38,7 @@
     tintCache: new Map(),
     mode: '',
     on: true,
+    deskMarked: false,
   });
 
   /* ------------------------------------------------------------------ */
@@ -940,11 +950,44 @@
   }
 
   function refresh() {
+    /* Vista de escritorio: mismo reparto de Spotify, solo se marcan las piezas
+     * para vestirlas. No hay cuadricula que recolocar, asi que no hay nada que
+     * pueda romperse. */
+    if (isDeskView()) {
+      app.root = null;
+      /* Si venia de la vista movil, hay que soltar la cuadricula clavada. */
+      clearMobileMarks();
+      const detected = Spgem.detect();
+      app.parts = detected.parts || {};
+      /* La columna lateral tampoco lleva nombre en escritorio: se llega a ella
+       * por su pie. Se sube mientras el padre no envuelva al contenido. */
+      const deskFoot = app.parts.library;
+      if (deskFoot && /-footer$/.test(deskFoot.getAttribute('data-testid') || '')) {
+        const main = app.parts.main;
+        let node = deskFoot;
+        while (node.parentElement && node.parentElement !== document.body) {
+          const parent = node.parentElement;
+          if (main && parent !== main && parent.contains(main)) break;
+          node = parent;
+        }
+        if (node && node !== document.body) app.parts.library = node;
+      }
+      markDesk();
+      if (sizes && app.parts.banner) sizes.observe(app.parts.banner);
+      misses = 0;
+      return app.deskMarked;
+    }
     if (!isMobileView()) {
       app.root = null;
       app.parts = {};
       return false;
     }
+    /* Si venia de escritorio, sus marcas sobran: el CSS de alli no se aplica,
+     * pero dejarlas puestas ensucia el informe. */
+    for (const node of document.querySelectorAll('[data-spgem-desk]')) {
+      node.removeAttribute('data-spgem-desk');
+    }
+    app.deskMarked = false;
     const detected = Spgem.detect();
     if (!detected.root) {
       app.root = null;
@@ -1072,7 +1115,7 @@
     lookWaits = 0;
     misses = 0;
     closeDrawers();
-    if (app.root) refresh();
+    if (app.root || isDeskView()) refresh();
   }
 
   /* Cierra biblioteca y cola y apaga la lente: se usa al cambiar de pagina. */
@@ -1092,35 +1135,70 @@
    * latido, ni deteccion, ni barrido de la barra. */
   const isMobileView = () => isEnabled() && Spgem.settings.value.mode === 'mobile';
 
-  /* Vista clasica: Spotify se queda como lo entrega, sin ninguna marca. */
-  function releasePage() {
+  /* Vista de escritorio: mismo cristal, pero Spotify conserva su reparto (barra
+   * lateral, contenido y panel derecho). Aqui no se recoloca nada: solo se
+   * marcan las piezas para vestirlas, asi que no puede romper la maquetacion. */
+  const isDeskView = () => isEnabled() && Spgem.settings.value.mode === 'desktop';
+
+  /* Quita las marcas de la vista movil. Se usa al llegar a escritorio: si
+   * quedara una cuadricula clavada, la pagina seguiria sin poder desplazarse. */
+  function clearMobileMarks() {
     HTML.removeAttribute('data-spgem-library');
     HTML.removeAttribute('data-spgem-right');
-    for (const node of document.querySelectorAll('[data-spgem-root],[data-spgem-area],[data-spgem-part],[data-spgem-hide]')) {
+    for (const node of document.querySelectorAll(
+      '[data-spgem-root],[data-spgem-area],[data-spgem-part],[data-spgem-hide]'
+    )) {
       node.removeAttribute('data-spgem-root');
       node.removeAttribute('data-spgem-area');
       node.removeAttribute('data-spgem-part');
       node.removeAttribute('data-spgem-hide');
     }
     app.root = null;
-    app.parts = {};
-    /* Al soltar la pagina se olvida lo revisado: se acaban de quitar las
-     * marcas, asi que al volver hay que mirar los botones otra vez. */
     pruneHistory = new WeakSet();
     pruneFullAt = 0;
+  }
+
+  /* Vista clasica: Spotify se queda como lo entrega, sin ninguna marca. */
+  function releasePage() {
+    clearMobileMarks();
+    for (const node of document.querySelectorAll('[data-spgem-desk]')) {
+      node.removeAttribute('data-spgem-desk');
+    }
+    app.parts = {};
+    app.deskMarked = false;
+  }
+
+  /* Marca las piezas de Spotify para vestirlas, sin tocar su reparto. Se usan
+   * atributos propios y no `data-spgem-root`, para que ninguna regla de la
+   * vista movil (cuadricula clavada, cajones) llegue a aplicarse. */
+  function markDesk() {
+    for (const node of document.querySelectorAll('[data-spgem-desk]')) {
+      node.removeAttribute('data-spgem-desk');
+    }
+    let marked = 0;
+    for (const key of ['banner', 'library', 'main', 'right', 'player']) {
+      const node = app.parts[key];
+      if (!node || !node.isConnected) continue;
+      node.setAttribute('data-spgem-desk', key);
+      marked += 1;
+    }
+    app.deskMarked = marked > 0;
+    return app.deskMarked;
   }
 
   function applySettings() {
     const settings = Spgem.settings.value;
     const on = settings.enabled !== false;
     const mobile = on && settings.mode === 'mobile';
+    const desk = on && settings.mode === 'desktop';
     const lite = settings.style === 'lite';
     /* La clase spgem se queda siempre: la rueda y las hojas dependen de ella,
      * tambien cuando la extension esta apagada y son la unica forma de volver
      * a encenderla desde dentro de Spotify. Lo que suelta la pagina es
      * spgem-classic, que se pone al apagar igual que en la vista clasica. */
     HTML.classList.add('spgem');
-    HTML.classList.toggle('spgem-classic', !mobile);
+    HTML.classList.toggle('spgem-classic', !mobile && !desk);
+    HTML.classList.toggle('spgem-desktop', desk);
     HTML.classList.toggle('spgem-solid', settings.style === 'solid');
     HTML.classList.toggle('spgem-lite', lite);
     /* Ajustes que cambian la pieza sin tocar nada de Spotify: se hacen con una
@@ -1155,6 +1233,8 @@
      * aplica al color, asi que hay que volver a pintarlo cuando cambia. */
     if (settings.tint === 'fixed') app.tintCover = '';
     paintTint();
+    /* La capsula es de la vista movil: en escritorio manda la barra de Spotify,
+     * que se queda donde esta. */
     if (app.refs.pill) {
       app.refs.pill.style.display = mobile ? 'flex' : 'none';
       if (!mobile) app.refs.pill.classList.remove('spgem-compact');
@@ -1162,7 +1242,8 @@
     /* Sin la capsula la rueda no desaparece: es la unica puerta a los ajustes
      * desde dentro de Spotify, y tambien cuando la extension esta apagada. */
     if (app.refs.gear) app.refs.gear.style.display = mobile ? 'none' : 'inline-flex';
-    if (!mobile) {
+    if (!mobile && !desk) {
+      /* Vista clasica o extension apagada: la pagina vuelve a ser de Spotify. */
       releasePage();
       /* La hoja de ajustes se queda abierta: se esta usando para cambiar esto. */
       if (Spgem.ui) Spgem.ui.closePlayer();
@@ -1173,12 +1254,14 @@
       window.clearInterval(app.timer);
       app.timer = 0;
     }
-    /* Solo se vuelve a buscar la cuadricula si cambio la vista, se encendio o
-     * no hay ninguna: los deslizadores no deben barrer la pagina en cada tiron. */
+    /* Solo se vuelve a mirar la pagina si cambio la vista, se encendio o falta
+     * por marcar: los deslizadores no deben barrerla en cada tiron. En
+     * escritorio no hay cuadricula, asi que se pregunta por sus marcas. */
     const changed = app.mode !== settings.mode || app.on !== on;
     app.mode = settings.mode;
     app.on = on;
-    if (on && (changed || !app.root)) refresh();
+    const needed = desk ? !app.deskMarked : !app.root;
+    if (on && (changed || needed)) refresh();
     measure();
   }
 
@@ -1188,6 +1271,23 @@
     if (!isEnabled()) return;
     Spgem.stats.tick += 1;
     watchRoute();
+    /* En escritorio no hay cuadricula: basta con volver a marcar las piezas
+     * cuando Spotify sustituye una, y eso se ve en un solo nodo. */
+    if (isDeskView()) {
+      const gone = ['main', 'banner', 'player'].some((key) => {
+        const node = app.parts[key];
+        return !node || !node.isConnected;
+      });
+      if (gone) {
+        misses += 1;
+        if (misses < 8 || misses % 4 === 0) refresh();
+      }
+      /* La capsula esta oculta, pero leer la pista mantiene el tinte de la
+       * portada al dia: es lo unico que la extension usa del reproductor aqui. */
+      readPlayer();
+      paintTrack();
+      return;
+    }
     if (!app.root || !app.root.isConnected) {
       misses += 1;
       /* Al principio se mira cada latido: es justo cuando Spotify esta montando
@@ -1210,7 +1310,7 @@
     const lines = [];
     const settings = Spgem.settings.value;
     const styleNames = { glass: 'completo', lite: 'ligero', solid: 'solido' };
-    lines.push('Spotify Mobile View ' + VERSION);
+    lines.push(EXT_NAME + ' ' + VERSION);
     lines.push(
       'Extension: ' + (settings.enabled === false ? 'APAGADA | ' : 'encendida | ') +
         'preset: ' + settings.preset +
@@ -1229,6 +1329,12 @@
         ' | controles ' + settings.controls +
         ' | movimiento ' + (settings.motion === false ? 'apagado' : 'encendido')
     );
+    if (isDeskView()) {
+      const deskParts = ['banner', 'library', 'main', 'right', 'player']
+        .map((key) => key + (livePart(key) ? '' : '=NO'))
+        .join(' ');
+      lines.push('Escritorio: ' + (app.deskMarked ? 'marcado' : 'SIN MARCAR') + ' | piezas ' + deskParts);
+    }
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));
     lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);

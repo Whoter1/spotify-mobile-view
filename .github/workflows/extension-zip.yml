@@ -78,7 +78,7 @@ jobs:
           print("manifiesto con PNG")
           PY
 
-      - name: Empaquetar la extension
+      - name: Empaquetar las dos versiones
         run: |
           # Iconos solo si se generaron: la lista se arma aparte para que un
           # fallo del conversor no rompa el empaquetado.
@@ -86,10 +86,47 @@ jobs:
           for size in 16 32 48 96 128; do
             if [ -f "icon-${size}.png" ]; then extra="$extra icon-${size}.png"; fi
           done
+
+          # Celular: los archivos tal cual, con la vista movil por defecto.
           zip -j spotify-mobile-view.zip \
             manifest.json style.css content.js dom.js layout.js settings.js ui.js panel.html panel.js icon.svg $extra
 
-      - name: Publicar el ZIP en la release latest
+          # PC: los mismos archivos con dos cambios y nada mas: el nombre del
+          # manifiesto y la vista con la que arranca. Asi las dos se pueden
+          # tener instaladas a la vez sin que se pisen.
+          rm -rf pc && mkdir -p pc
+          cp manifest.json style.css content.js dom.js layout.js settings.js ui.js panel.html panel.js icon.svg $extra pc/
+          python3 - <<'PY'
+          import json, re, pathlib
+
+          # 1. La vista por defecto de esta publicacion es la de escritorio.
+          ajustes = pathlib.Path("pc/settings.js")
+          texto = ajustes.read_text(encoding="utf-8")
+          nuevo, cambios = re.subn(
+              r"const BUILD_MODE = 'mobile';",
+              "const BUILD_MODE = 'desktop';",
+              texto,
+              count=1,
+          )
+          if cambios != 1:
+              raise SystemExit("no se encontro BUILD_MODE: revisa settings.js")
+          ajustes.write_text(nuevo, encoding="utf-8")
+
+          # 2. Nombre propio, para distinguirla en la lista de extensiones.
+          manifiesto = pathlib.Path("pc/manifest.json")
+          datos = json.loads(manifiesto.read_text(encoding="utf-8"))
+          datos["name"] = "Spotify Glass (PC)"
+          datos["description"] = "Cristal liquido sobre la version de escritorio de Spotify Web."
+          if "action" in datos:
+              datos["action"]["default_title"] = "Spotify Glass (PC)"
+          manifiesto.write_text(
+              json.dumps(datos, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+          )
+          print("PC lista:", datos["name"], datos["version"])
+          PY
+          (cd pc && zip -j ../spotify-glass-pc.zip manifest.json style.css content.js dom.js layout.js settings.js ui.js panel.html panel.js icon.svg $extra)
+
+      - name: Publicar el ZIP de celular
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -98,3 +135,13 @@ jobs:
             --title "Spotify Mobile View (ZIP)" \
             --notes "Archivo listo para instalar en Orion. Se regenera en cada cambio de main." \
             || gh release upload latest spotify-mobile-view.zip --clobber
+
+      - name: Publicar el ZIP de PC
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create pc spotify-glass-pc.zip \
+            --target main \
+            --title "Spotify Glass (PC)" \
+            --notes "Version de escritorio: el mismo cristal, con el reparto de Spotify intacto. Se regenera en cada cambio de main." \
+            || gh release upload pc spotify-glass-pc.zip --clobber

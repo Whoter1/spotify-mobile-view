@@ -6,13 +6,17 @@
   const Spgem = window.Spgem;
   if (!Spgem) return;
 
-  /* La clave no cambia al añadir ajustes: los que ya estaban guardados siguen
-   * valiendo y los nuevos entran con su valor de fabrica. */
-  const KEY = 'spgem:ajustes:v6';
+  /* Vista con la que arranca esta publicacion. El flujo de GitHub genera el ZIP
+   * de PC cambiando esta linea por 'desktop'; el resto es el mismo codigo. */
+  const BUILD_MODE = 'mobile';
+
+  /* La clave lleva la publicacion: si alguien tiene instaladas la de celular y
+   * la de PC a la vez, cada una guarda lo suyo en vez de pisarse. */
+  const KEY = BUILD_MODE === 'desktop' ? 'spgem:ajustes:pc:v6' : 'spgem:ajustes:v6';
 
   const DEFAULTS = {
     enabled: true,
-    mode: 'mobile',
+    mode: BUILD_MODE,
     style: 'glass',
     textSize: 100,
     depth: 100,
@@ -99,7 +103,9 @@
     const out = Object.assign({}, base);
     if (!patch || typeof patch !== 'object') return out;
     if (typeof patch.enabled === 'boolean') out.enabled = patch.enabled;
-    if (patch.mode === 'mobile' || patch.mode === 'classic') out.mode = patch.mode;
+    if (patch.mode === 'mobile' || patch.mode === 'desktop' || patch.mode === 'classic') {
+      out.mode = patch.mode;
+    }
     if (patch.style === 'glass' || patch.style === 'lite' || patch.style === 'solid') {
       out.style = patch.style;
     }

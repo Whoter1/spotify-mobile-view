@@ -1,9 +1,28 @@
-# Spotify Mobile View 8.5.0
+# Spotify Mobile View 8.6.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
 musica ni recarga la pagina: marca las piezas que Spotify ya dibuja y las
 coloca de otra forma.
+
+## Dos publicaciones
+
+El mismo codigo sale como dos extensiones separadas, para poder elegir la que
+corresponde a cada aparato:
+
+| Publicacion | Para que | Como se ve |
+| --- | --- | --- |
+| **Spotify Mobile View** (esta) | Celular y tablet | App de telefono: contenido a todo el ancho, capsula abajo y tres pestanas |
+| **Spotify Glass (PC)** | Computadora | Spotify tal cual, con su barra lateral, su contenido y su barra de reproduccion; solo cambia el material a cristal |
+
+Las dos se pueden tener instaladas a la vez: llevan nombre distinto y cada una
+guarda sus propios ajustes.
+
+- Celular: https://github.com/Whoter1/spotify-mobile-view/releases/latest/download/spotify-mobile-view.zip
+- PC: https://github.com/Whoter1/spotify-mobile-view/releases/download/pc/spotify-glass-pc.zip
+
+Las dos salen del mismo repositorio, asi que lo que se arregla en una esta en
+la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
 
 ## Que hace
 
@@ -77,7 +96,7 @@ La profundidad sigue mandando en lo que queda.
 ## Instalar
 
 1. Descarga el ZIP de la release: es el camino corto y ya trae el logo y los
-   iconos que pide el manifiesto.
+   iconos que pide el manifiesto. Para PC, el de la release `pc`.
 2. En Orion, abre la pagina de extensiones y anade el zip.
 3. Abre `open.spotify.com` pidiendo el **sitio de escritorio**: menu de la
    pagina, **Version de escritorio**. Recarga la pagina.
@@ -89,8 +108,23 @@ GitHub añade ademas `icon-16.png` a `icon-128.png`, convertidos del SVG: son
 los que dan el icono en Orion. Sin ellos la extension funciona igual, con el
 icono de fabrica.
 
-Antes de instalar esta version, quita la que tuvieras: si quedan dos activas
-se pisan entre si.
+Antes de instalar la misma version, quita la que tuvieras: si quedan dos
+iguales activas se pisan entre si. La de celular y la de PC si conviven.
+
+## Las dos vistas
+
+- **App movil**: la vista de siempre, pensada para el telefono. Contenido a
+  todo el ancho, capsula flotante abajo y tres pestanas.
+- **Escritorio**: deja Spotify como esta y solo lo viste de cristal. La barra
+  lateral, el contenido, el panel derecho y la barra de reproduccion se quedan
+  en su sitio, con esquinas de vidrio, filo de luz y el tinte de la portada. El
+  scroll funciona como en Spotify, con su barra. Como no mueve nada de sitio,
+  no puede descolocar la maquetacion.
+- **Clasica**: Spotify sin tocar, como lo entrega.
+
+En la de PC la vista de arranque es **Escritorio**; en la de celular, **App
+movil**. El interruptor de encendida/apagada, el panel del icono y el resto de
+ajustes son iguales en las dos.
 
 ## El panel del icono
 
@@ -98,8 +132,9 @@ Con Spotify abierto, toca el icono de Spotify Mobile View en la barra de Orion.
 Sale el panel, agrupado en cuatro partes:
 
 - **Presets**: Equilibrado, Cristal, Rendimiento y Accesible.
-- **Apariencia**: vista, cristal, profundidad, desenfoque, opacidad del vidrio,
-  tinte (portada o fijo) con su fuerza, tamano del texto y legibilidad.
+- **Apariencia**: vista (app movil, escritorio o clasica), cristal, profundidad,
+  desenfoque, opacidad del vidrio, tinte (portada o fijo) con su fuerza, tamano
+  del texto y legibilidad.
 - **Diseño**: capsula del reproductor, densidad y controles de la capsula.
 - **Accesibilidad y rendimiento**: movimiento, y el boton **Restablecer todo**.
 
@@ -181,3 +216,6 @@ Con ese texto se corrige la vista sin adivinar nombres.
   fabrica: la extension no depende de ellos.
 - Los presets son combinaciones de los mismos ajustes que se pueden tocar a
   mano; no cambian nada que no este en la lista del panel.
+- La vista de escritorio necesita que Spotify conserve sus nombres de prueba.
+  Si cambian, esa pieza se queda sin vestir, pero la pagina sigue funcionando:
+  no hay nada recolocado que pueda romperse.

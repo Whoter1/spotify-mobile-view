@@ -202,6 +202,7 @@
         segmented(
           [
             { value: 'mobile', label: 'App movil' },
+            { value: 'desktop', label: 'Escritorio' },
             { value: 'classic', label: 'Clasica' },
           ],
           () => value().mode,

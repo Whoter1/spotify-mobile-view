@@ -257,13 +257,19 @@
 
   if (nodes.version) {
     let version = '';
+    let nombre = '';
     try {
       if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest) {
-        version = chrome.runtime.getManifest().version;
+        const manifiesto = chrome.runtime.getManifest();
+        version = manifiesto.version;
+        nombre = manifiesto.name || '';
       }
     } catch (error) {
       /* sin version que mostrar */
     }
+    /* El titulo sale del manifiesto: la publicacion de PC se llama distinto. */
+    const titulo = document.querySelector('h1');
+    if (titulo && nombre) titulo.textContent = nombre;
     nodes.version.textContent = version ? 'Version ' + version : 'Cristal liquido';
   }
 

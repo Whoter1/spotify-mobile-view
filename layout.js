@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.6.0';
+  const VERSION = '8.7.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -1213,6 +1213,13 @@
      * sobre el vidrio. */
     const soft = Math.min(1, (0.62 * settings.legibility) / 100).toFixed(3);
     HTML.style.setProperty('--spgem-ink-soft', 'rgba(255, 255, 255, ' + soft + ')');
+    /* En escritorio la legibilidad no puede tocar el texto de Spotify, que trae
+     * sus propios colores: lo que hace es espesar el velo de los paneles, para
+     * que su texto se lea sobre el vidrio. Es un cambio real, no un adorno. */
+    HTML.style.setProperty(
+      '--spgem-desk-scrim',
+      String(Math.min(0.88, (0.32 * settings.legibility) / 100).toFixed(3))
+    );
     /* Profundidad del cristal: mueve el desenfoque y lo opaco del vidrio. En
      * ligero el desenfoque arranca mas corto (solo lo llevan la capsula y la
      * lente) y el vidrio es algo mas opaco para compensar. El desenfoque y la

@@ -88,6 +88,21 @@
       controls: 'full',
       textSize: 115,
     },
+    /* Pensado para la vista de escritorio: mas desenfoque, vidrio mas claro y
+     * el tinte de la portada mas vivo. No cambia la vista, solo el material. */
+    desktop: {
+      style: 'glass',
+      depth: 126,
+      blur: 136,
+      alpha: 74,
+      tintStrength: 126,
+      legibility: 112,
+      motion: true,
+      player: true,
+      density: 'normal',
+      controls: 'full',
+      textSize: 100,
+    },
   };
 
   const PRESET_NAMES = Object.keys(PRESETS);

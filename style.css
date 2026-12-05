@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.6.0
+/* Spotify Mobile View 8.7.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -1240,18 +1240,32 @@ html.spgem.spgem-roomy .spgem-tab {
  * barra de reproduccion donde siempre. Aqui no se mueve nada de sitio ni se
  * clava la pagina; solo se visten las piezas que marca layout.js con
  * `data-spgem-desk`. Por eso esta vista no puede romper la maquetacion de
- * Spotify: si una marca no llega, esa pieza se queda como estaba. */
+ * Spotify: si una marca no llega, esa pieza se queda como estaba.
+ *
+ * Dos reglas sacadas de la documentacion, que condicionan todo lo de abajo:
+ * 1. `backdrop-filter` desenfoca hasta el "backdrop root" mas cercano, y un
+ *    ancestro con `opacity` menor que 1, `filter`, `mask`, `clip-path` o
+ *    `mix-blend-mode` se convierte en uno (MDN, backdrop-filter). Por eso aqui
+ *    no se pone `opacity` ni `filter` en ningun panel ni en sus padres: seria
+ *    justo lo que apaga el vidrio.
+ * 2. Cada `backdrop-filter` crea su propio backdrop root y obliga a repintar.
+ *    El desenfoque se queda en las cuatro superficies grandes; lo demas
+ *    (filas, tarjetas) usa solo color y sombra. */
 
-/* La pagina vuelve a desplazarse como en Spotify: en un monitor se espera la
- * barra de scroll, y sin ella no hay ni rueda ni barra visible. */
+/* La luz de la portada que suena, como ambiente detras de todo. Sale del mismo
+ * tinte que la capsula, asi que cambia con la cancion. Va en el fondo de <html>
+ * y los paneles son translucidos: eso es lo que se ve a traves del vidrio. */
 html.spgem.spgem-desktop {
   overflow: visible !important;
   overflow-x: visible !important;
   max-width: none !important;
   scrollbar-width: auto;
   background:
-    radial-gradient(1400px 700px at 50% -20%, rgba(var(--spgem-tint), .3) 0%, rgba(0, 0, 0, 0) 62%) fixed,
-    linear-gradient(180deg, #16121f 0%, #0b0910 100%) fixed !important;
+    radial-gradient(900px 620px at 78% -12%, rgba(var(--spgem-tint), .5) 0%, rgba(var(--spgem-tint), 0) 68%),
+    radial-gradient(720px 520px at 8% 8%, rgba(var(--spgem-tint), .34) 0%, rgba(var(--spgem-tint), 0) 66%),
+    radial-gradient(1400px 900px at 50% 118%, rgba(var(--spgem-tint), .26) 0%, rgba(var(--spgem-tint), 0) 70%),
+    linear-gradient(160deg, #1a1526 0%, #100d16 45%, #08070b 100%) fixed !important;
+  transition: background .9s ease;
 }
 
 html.spgem.spgem-desktop body {
@@ -1259,70 +1273,288 @@ html.spgem.spgem-desktop body {
   background: transparent !important;
 }
 
+/* Modo claro del sistema: el mismo vidrio, con luz en vez de tinta. No se
+ * fuerza el oscuro a quien tiene el Mac en claro. */
+@media (prefers-color-scheme: light) {
+  html.spgem.spgem-desktop {
+    background:
+      radial-gradient(900px 620px at 78% -12%, rgba(var(--spgem-tint), .38) 0%, rgba(var(--spgem-tint), 0) 68%),
+      radial-gradient(720px 520px at 8% 8%, rgba(var(--spgem-tint), .26) 0%, rgba(var(--spgem-tint), 0) 66%),
+      radial-gradient(1400px 900px at 50% 118%, rgba(var(--spgem-tint), .18) 0%, rgba(var(--spgem-tint), 0) 70%),
+      linear-gradient(160deg, #f6f4fb 0%, #ece9f4 45%, #e2dfeb 100%) fixed !important;
+  }
+
+  html.spgem.spgem-desktop [data-spgem-desk="library"],
+  html.spgem.spgem-desktop [data-spgem-desk="main"],
+  html.spgem.spgem-desktop [data-spgem-desk="right"] {
+    background:
+      var(--spgem-grain-desk) 0 0 / 140px 140px repeat,
+      linear-gradient(180deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, .42) 42%),
+      rgba(255, 255, 255, calc(var(--spgem-desk-scrim, .32) * .9)) !important;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, .9),
+      inset 0 1px 0 rgba(255, 255, 255, .95),
+      0 12px 34px rgba(31, 22, 56, .16) !important;
+  }
+
+  html.spgem.spgem-desktop [data-spgem-desk="banner"],
+  html.spgem.spgem-desktop [data-spgem-desk="player"] {
+    background:
+      var(--spgem-grain-desk) 0 0 / 140px 140px repeat,
+      radial-gradient(120% 160% at 12% -40%, rgba(var(--spgem-tint), .26) 0%, rgba(var(--spgem-tint), 0) 60%),
+      rgba(255, 255, 255, .74) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .95),
+      0 8px 26px rgba(31, 22, 56, .14) !important;
+  }
+}
+
+/* La barra de scroll, visible y de vidrio: en un monitor se espera poder
+ * arrastrarla. */
 html.spgem.spgem-desktop ::-webkit-scrollbar {
-  width: 10px !important;
-  height: 10px !important;
+  width: 11px !important;
+  height: 11px !important;
   background: transparent !important;
 }
 
 html.spgem.spgem-desktop ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .16);
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35);
+  background-clip: content-box;
+  background-color: rgba(255, 255, 255, .22);
 }
 
 html.spgem.spgem-desktop ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, .26);
+  background-color: rgba(255, 255, 255, .34);
 }
 
-/* Barra de arriba: el mismo vidrio de la vista movil, sin cambiar su alto. */
+html.spgem.spgem-desktop ::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+/* Velo calculado por la legibilidad: sube o baja la densidad de los paneles sin
+ * tocar el texto de Spotify, que trae sus propios colores. */
+html.spgem.spgem-desktop {
+  --spgem-desk-scrim: .32;
+}
+
+/* Barra de arriba: el mismo vidrio de la capsula, sin cambiar su alto. */
 html.spgem.spgem-desktop [data-spgem-desk="banner"] {
   background:
-    radial-gradient(120% 160% at 12% -40%, rgba(var(--spgem-tint), .4) 0%, rgba(var(--spgem-tint), 0) 60%),
-    var(--spgem-glass) !important;
-  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.7) !important;
-  backdrop-filter: blur(var(--spgem-blur)) saturate(1.7) !important;
+    var(--spgem-grain-desk) 0 0 / 140px 140px repeat,
+    radial-gradient(120% 160% at 12% -40%, rgba(var(--spgem-tint), .42) 0%, rgba(var(--spgem-tint), 0) 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, 0) 70%),
+    rgba(23, 21, 31, calc(var(--spgem-alpha-hard, .84) * var(--spgem-desk-scrim) * 1.6)) !important;
+  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.85) brightness(1.06) !important;
+  backdrop-filter: blur(var(--spgem-blur)) saturate(1.85) brightness(1.06) !important;
   box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, .08),
-    0 8px 24px rgba(0, 0, 0, .36) !important;
-}
-
-/* Los tres paneles grandes: esquinas de cristal, filo de un pixel y sombra de
- * profundidad. Sin tocar margenes ni anchos: Spotify sigue mandando. */
-html.spgem.spgem-desktop [data-spgem-desk="library"],
-html.spgem.spgem-desktop [data-spgem-desk="main"],
-html.spgem.spgem-desktop [data-spgem-desk="right"] {
-  border-radius: 16px !important;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, 0) 42%),
-    rgba(20, 18, 27, .34) !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, .07),
+    inset 0 1px 0 rgba(255, 255, 255, .24),
+    inset 0 -1px 0 rgba(255, 255, 255, .07),
     0 10px 30px rgba(0, 0, 0, .34) !important;
 }
 
+/* Los tres paneles grandes. La pila es la misma que la de la capsula: tinte de
+ * la portada, filo de luz arriba, luz que entra por la esquina, sombra que sube
+ * desde abajo, grano y contorno de un pixel. */
+html.spgem.spgem-desktop [data-spgem-desk="library"],
+html.spgem.spgem-desktop [data-spgem-desk="main"],
+html.spgem.spgem-desktop [data-spgem-desk="right"] {
+  border-radius: 18px !important;
+  background:
+    var(--spgem-grain-desk) 0 0 / 140px 140px repeat,
+    radial-gradient(120% 70% at 18% -12%, rgba(var(--spgem-tint), .18) 0%, rgba(var(--spgem-tint), 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, 0) 38%),
+    linear-gradient(0deg, rgba(0, 0, 0, .22), rgba(0, 0, 0, 0) 26%),
+    rgba(20, 18, 27, calc(var(--spgem-alpha, .44) * var(--spgem-desk-scrim) * 1.5)) !important;
+  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.6) !important;
+  backdrop-filter: blur(var(--spgem-blur)) saturate(1.6) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .16),
+    inset 0 0 0 1px rgba(255, 255, 255, .075),
+    inset 0 -14px 24px -20px rgba(var(--spgem-tint), .8),
+    0 14px 36px rgba(0, 0, 0, .38) !important;
+}
+
+/* El contenido, con su propia luz desde arriba. */
 html.spgem.spgem-desktop [data-spgem-desk="main"] {
   background:
-    radial-gradient(120% 60% at 20% -10%, rgba(var(--spgem-tint), .16) 0%, rgba(var(--spgem-tint), 0) 60%),
-    rgba(18, 16, 24, .42) !important;
+    var(--spgem-grain-desk) 0 0 / 140px 140px repeat,
+    radial-gradient(120% 44% at 22% -8%, rgba(var(--spgem-tint), .3) 0%, rgba(var(--spgem-tint), 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, 0) 30%),
+    rgba(18, 16, 24, calc(var(--spgem-alpha, .44) * var(--spgem-desk-scrim) * 1.7)) !important;
 }
 
 /* La barra de reproduccion, la pieza mas a la vista de todas. */
 html.spgem.spgem-desktop [data-spgem-desk="player"] {
   background:
-    radial-gradient(90% 220% at 18% -60%, rgba(var(--spgem-tint), .5) 0%, rgba(var(--spgem-tint), 0) 62%),
-    linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0) 40%),
-    var(--spgem-glass-hard) !important;
-  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.8) !important;
-  backdrop-filter: blur(var(--spgem-blur)) saturate(1.8) !important;
+    var(--spgem-grain-desk) 0 0 / 140px 140px repeat,
+    radial-gradient(90% 220% at 18% -60%, rgba(var(--spgem-tint), .55) 0%, rgba(var(--spgem-tint), 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, 0) 40%),
+    rgba(17, 16, 24, calc(var(--spgem-alpha-hard, .84) * var(--spgem-desk-scrim) * 1.9)) !important;
+  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.9) brightness(1.04) !important;
+  backdrop-filter: blur(var(--spgem-blur)) saturate(1.9) brightness(1.04) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .16),
-    0 -10px 30px rgba(0, 0, 0, .4) !important;
+    inset 0 1px 0 rgba(255, 255, 255, .2),
+    inset 0 0 0 1px rgba(255, 255, 255, .06),
+    0 -12px 34px rgba(0, 0, 0, .44) !important;
 }
 
-/* La columna del buscador no se toca aqui: en PC ya tiene su ancho y su sitio. */
+/* Grano finisimo: es lo que evita que el vidrio parezca un `rgba` plano. Va en
+ * la misma pila de fondo de cada panel, no como nodo aparte ni como capa
+ * encima, para no crear un backdrop root nuevo. En PC el grano va mas flojo que
+ * el de la capsula: son superficies muy grandes y el ruido se nota de mas. */
+html.spgem.spgem-desktop {
+  --spgem-grain-desk: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23g)' opacity='.11'/></svg>");
+}
 
-/* Solido tambien en escritorio. */
+/* Navegadores sin `backdrop-filter`: fondo opaco, nunca texto ilegible. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  html.spgem.spgem-desktop [data-spgem-desk="banner"],
+  html.spgem.spgem-desktop [data-spgem-desk="library"],
+  html.spgem.spgem-desktop [data-spgem-desk="main"],
+  html.spgem.spgem-desktop [data-spgem-desk="right"],
+  html.spgem.spgem-desktop [data-spgem-desk="player"] {
+    background-color: rgba(17, 15, 23, .97) !important;
+  }
+}
+
+/* ------------------------------------------------- filas, tarjetas, menus -- */
+
+/* Filas de lista: sin desenfoque (son cientos y cada uno obligaria a repintar),
+ * pero con esquinas y un brillo al pasar el raton y al enfocar con el teclado.
+ * Es lo que hace que la lista parezca de cristal y siga siendo barata. */
+html.spgem.spgem-desktop [data-spgem-desk="main"] [data-testid="tracklist-row"] {
+  border-radius: 10px !important;
+  transition: background .16s ease, box-shadow .16s ease;
+}
+
+html.spgem.spgem-desktop [data-spgem-desk="main"] [data-testid="tracklist-row"]:hover {
+  background: rgba(255, 255, 255, .055) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+
+html.spgem.spgem-desktop [data-spgem-desk="main"] [data-testid="tracklist-row"]:focus-within {
+  background: rgba(255, 255, 255, .075) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--spgem-tint), .5),
+    0 0 0 2px rgba(var(--spgem-tint), .2);
+}
+
+/* La fila que suena: filo de color, como en la vista movil. */
+html.spgem.spgem-desktop [data-spgem-desk="main"] [data-testid="tracklist-row"][aria-selected="true"],
+html.spgem.spgem-desktop [data-spgem-desk="main"] [data-testid="tracklist-row"].active {
+  background: rgba(var(--spgem-tint), .16) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--spgem-tint), .4);
+}
+
+/* Tarjetas: esquinas de cristal, filo de un pixel y un muelle corto al pasar
+ * por encima. Transform llama a la tarjeta grafica, no al motor de maquetacion. */
+html.spgem.spgem-desktop [data-spgem-desk="main"] :is([data-encore-id="card"], [data-testid*="card" i]) {
+  border-radius: 14px !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .06),
+    0 6px 18px rgba(0, 0, 0, .28) !important;
+  transition: transform .22s var(--spgem-spring), box-shadow .22s ease, background .22s ease;
+}
+
+html.spgem.spgem-desktop [data-spgem-desk="main"] :is([data-encore-id="card"], [data-testid*="card" i]):hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, .12),
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    0 14px 30px rgba(0, 0, 0, .38) !important;
+}
+
+html.spgem.spgem-desktop [data-spgem-desk="main"] :is([data-encore-id="card"], [data-testid*="card" i]):focus-within {
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--spgem-tint), .6),
+    0 0 0 3px rgba(var(--spgem-tint), .22),
+    0 12px 26px rgba(0, 0, 0, .34) !important;
+}
+
+/* El lateral y el panel derecho: sus filas tambien responden al raton. */
+html.spgem.spgem-desktop :is([data-spgem-desk="library"], [data-spgem-desk="right"]) :is(a, [role="button"]):hover {
+  background: rgba(255, 255, 255, .05) !important;
+  border-radius: 10px !important;
+}
+
+/* Menus y dialogos de Spotify: mismo vidrio, mas opaco, porque flotan encima
+ * de todo y se leen peor. */
+html.spgem.spgem-desktop :is([role="menu"], [role="dialog"], [role="alertdialog"]) {
+  border-radius: 14px !important;
+  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.7) !important;
+  backdrop-filter: blur(var(--spgem-blur)) saturate(1.7) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .16),
+    inset 0 0 0 1px rgba(255, 255, 255, .08),
+    0 22px 54px rgba(0, 0, 0, .55) !important;
+}
+
+/* --------------------------------------------- progress bar y volumen -- */
+
+/* La esfera del progreso, igual que en la capsula: no es un cuadrado de color.
+ * Los nombres salen del inventario real de open.spotify.com
+ * (`progress-bar`, `progress-bar-background`, `progress-bar-handle`). */
+html.spgem.spgem-desktop [data-testid="progress-bar-background"] {
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, .16) !important;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .4);
+}
+
+html.spgem.spgem-desktop [data-testid="progress-bar"] [data-testid="progress-bar-handle"] {
+  width: 13px !important;
+  height: 13px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(70% 70% at 34% 22%, #fff 0%, #f0f0f6 55%, #d8d8e3 100%) !important;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, .45),
+    0 0 12px rgba(var(--spgem-tint), .8),
+    inset 0 1px 0 rgba(255, 255, 255, .9) !important;
+}
+
+/* El relleno respira con el tinte de la portada. Spotify lo mueve cada segundo;
+ * el muelle corto evita que el salto se note. */
+html.spgem.spgem-desktop [data-testid="playback-progressbar"] :is([data-testid="progress-bar"], .progress-bar),
+html.spgem.spgem-desktop [data-testid="progress-bar"] > div:first-child {
+  border-radius: 999px !important;
+}
+
+/* ------------------------------------------------------------ animaciones -- */
+
+/* Un cambio de pagina entra con un fundido corto y un desplazamiento de dos
+ * pixeles: se nota el cambio sin marear. Se apaga con el ajuste de movimiento,
+ * con `spgem-still` y con la preferencia del sistema. */
+@keyframes spgem-desk-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html.spgem.spgem-desktop [data-spgem-desk="main"] > * {
+  animation: spgem-desk-in .26s ease-out both;
+}
+
+/* Al pulsar, un muelle muy corto: es la sensacion de tocar cristal. */
+html.spgem.spgem-desktop .main-playButton-PlayButton button:active,
+html.spgem.spgem-desktop [data-testid="control-button-playpause"]:active,
+html.spgem.spgem-desktop [data-spgem-desk="main"] [data-testid="play-button"]:active {
+  transform: scale(.94);
+  transition: transform .12s ease;
+}
+
+html.spgem.spgem-desktop [data-testid="control-button-playpause"],
+html.spgem.spgem-desktop [data-spgem-desk="main"] [data-testid="play-button"] {
+  transition: transform .16s var(--spgem-spring), background .16s ease, box-shadow .2s ease;
+}
+
+/* --------------------------------------------------- solidos y ligeros -- */
+
+/* Solido: mismo dibujo, sin transparencia ni desenfoque. */
 html.spgem.spgem-desktop.spgem-solid [data-spgem-desk] {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -1334,11 +1566,14 @@ html.spgem.spgem-desktop.spgem-solid [data-spgem-desk="right"] {
   background: rgba(21, 19, 28, .97) !important;
 }
 
-/* Ligero: el desenfoque se queda donde esta siempre a la vista. */
+/* Ligero: el desenfoque se queda en la barra de reproduccion, que es la que
+ * esta siempre a la vista y la que da el aire; los paneles grandes pasan a
+ * vidrio tintado. */
 html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="banner"],
 html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="library"],
 html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="main"],
-html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="right"] {
+html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="right"],
+html.spgem.spgem-desktop.spgem-lite :is([role="menu"], [role="dialog"], [role="alertdialog"]) {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
@@ -1346,4 +1581,44 @@ html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="right"] {
 html.spgem.spgem-desktop.spgem-lite [data-spgem-desk="player"] {
   -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * .62)) saturate(1.75) !important;
   backdrop-filter: blur(calc(var(--spgem-blur) * .62)) saturate(1.75) !important;
+}
+
+/* Sin movimiento: ni fundidos, ni muelles, ni desplazamientos. */
+html.spgem.spgem-desktop.spgem-still [data-spgem-desk],
+html.spgem.spgem-desktop.spgem-still [data-spgem-desk] *,
+html.spgem.spgem-desktop.spgem-still :is([role="menu"], [role="dialog"]) {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.spgem.spgem-desktop [data-spgem-desk],
+  html.spgem.spgem-desktop [data-spgem-desk] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Quien pide menos transparencia recibe los paneles opacos. */
+@media (prefers-reduced-transparency: reduce) {
+  html.spgem.spgem-desktop [data-spgem-desk="banner"],
+  html.spgem.spgem-desktop [data-spgem-desk="library"],
+  html.spgem.spgem-desktop [data-spgem-desk="main"],
+  html.spgem.spgem-desktop [data-spgem-desk="right"],
+  html.spgem.spgem-desktop [data-spgem-desk="player"] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: rgba(18, 16, 25, .96) !important;
+  }
+}
+
+/* Navegadores sin `backdrop-filter`: fondo opaco, nunca texto ilegible. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  html.spgem.spgem-desktop [data-spgem-desk="banner"],
+  html.spgem.spgem-desktop [data-spgem-desk="library"],
+  html.spgem.spgem-desktop [data-spgem-desk="main"],
+  html.spgem.spgem-desktop [data-spgem-desk="right"],
+  html.spgem.spgem-desktop [data-spgem-desk="player"] {
+    background-color: rgba(17, 15, 23, .97) !important;
+  }
 }

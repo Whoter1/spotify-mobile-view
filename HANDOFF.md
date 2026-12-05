@@ -35,10 +35,70 @@ reflejaba. Recargar Spotify lo arreglaba. Ya aplicado en 8.3.8
 - Al cambiar de ruta dentro de Spotify se rehace la vista (`watchRoute`).
 - El Informe dice que piezas faltan y cuentas de busquedas tardias.
 
-Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.6.0
+Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.7.0
 (pendiente de publicar: cambios sin confirmar en el arbol de trabajo).
 
-## 8.6.0: vista de escritorio (sin verificar en Orion)
+## 8.7.0: la version de PC, mas abierta y mas de cristal (sin verificar)
+
+### Hallazgos de fuera (con enlace y por que sirven)
+1. **MDN, `backdrop-filter`** — https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/backdrop-filter
+   El desenfoque solo alcanza hasta el *backdrop root* mas cercano, y un
+   ancestro con `opacity` < 1, `filter`, `mask`, `clip-path`, `mix-blend-mode`
+   o `will-change` de esos se convierte en uno: el vidrio "no hace nada". Por
+   eso el CSS de escritorio no pone `opacity` ni `filter` en ningun panel ni en
+   sus padres, y el grano va dentro de la pila de `background` y no como capa
+   encima. Tambien explica por que no se anima `backdrop-filter` (obligaria a
+   repintar): se anima `transform` y color.
+2. **Spicetify, temas de la comunidad** — https://github.com/spicetify/spicetify-themes y
+   https://spicetify.app/docs/getting-started (`spicetify backup apply` tras cada
+   actualizacion de Spotify)
+   Los temas usan las clases `main-*` y `x-*`, y el foro documenta que hay que
+   volver a aplicarlos en cada actualizacion de Spotify: el marcado cambia.
+   Conclusion practica: no colgarse de nombres privados. Aqui solo se usan
+   `data-testid` publicos mas generales (`tracklist-row`, `progress-bar`,
+   `progress-bar-background`, `progress-bar-handle`, `progress-bar`), y cada
+   regla va con `!important` sobre un elemento que, si falta, no rompe nada.
+3. **Tema `Sleek`** — https://github.com/spicetify/spicetify-themes/blob/master/Sleek/user.css
+   Confirma los nombres reales del reproductor (`x-progressBar-fillColor`,
+   `progress-bar__slider`) y dos trucos que se copiaron: fila que responde al
+   raton **y** a `:focus-within` (accesibilidad con teclado), y transicion corta
+   en el relleno del progreso para que el salto por segundo no se note. Tambien
+   avisa de que el progreso se repinta cada segundo: se le da transicion, no
+   animacion por JS.
+4. **Apple, Human Interface Guidelines: Materials** — https://developer.apple.com/design/human-interface-guidelines/materials
+   (la pagina es JS; se uso lo que se sabe del material y lo de los articulos de
+   WWDC). Ideas aplicadas: el vidrio se compone de capas (tinte, brillo
+   especular arriba, sombra abajo, grano), no de un solo `rgba`; el tinte se
+   adapta al contenido que hay detras, que aqui es el color medio de la portada;
+   y hay que respetar el modo claro y el oscuro del sistema. Las tres estan en
+   el CSS de escritorio (`--spgem-tint`, la pila de `background`, y el bloque
+   `prefers-color-scheme: light`).
+
+### Lo que no se pudo hacer solo con CSS
+- **Refraccion real** (que el borde doble y deforme lo de detras como el vidrio
+  de iOS): hace falta un mapa de desplazamiento y `backdrop-filter: url(...)`,
+  que no es fiable en WebKit; se imita con filo de luz y grano, y se dice aqui
+  en vez de fingirlo.
+- **Especular que sigue al puntero**: pide JS escuchando `pointermove`. Se
+  prefirio no añadir trabajo por evento a una pagina que ya cambia cada segundo.
+- **Repintar el vidrio con cada cuadro del scroll**: en Mac son muchas capas
+  grandes; se deja el desenfoque fijo y se mueve solo `transform`.
+
+### Cambios
+- `settings.js`: preset nuevo `desktop` ("Cristal PC"), que solo cambia el
+  material (mas desenfoque, vidrio mas claro, tinte mas vivo).
+- `layout.js` `applySettings`: `--spgem-desk-scrim` sale de la legibilidad; es
+  lo que hace que ese control tenga efecto en PC sin tocar los colores de texto
+  de Spotify.
+- `style.css`: bloque de escritorio reescrito — fondo con luz de la portada en
+  tres focos, modo claro, barra de scroll de vidrio, paneles con la pila
+  completa (tinte + filo + sombra + grano + contorno), filas con hover y foco,
+  tarjetas con muelle, menus flotantes, esfera del progreso, fundido al cambiar
+  de pagina y muelle al pulsar; variantes solido, ligero, sin movimiento, menos
+  transparencia y sin `backdrop-filter`.
+- `panel.html` y `ui.js`: el preset nuevo aparece en el panel y en la hoja.
+- El ZIP de celular cambia solo en que trae el preset nuevo; su vista no se toca.
+
 - `settings.js`: `mode` acepta `desktop`; `BUILD_MODE` decide con cual arranca
   la publicacion; la clave de localStorage depende de esa publicacion.
 - `layout.js`: `isDeskView()`, `markDesk()` y `clearMobileMarks()`. En

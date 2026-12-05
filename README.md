@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.6.0
+# Spotify Mobile View 8.7.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -61,9 +61,10 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   completo, ligero o solido, profundidad del vidrio, desenfoque, opacidad,
   tinte de la portada o fijo con su fuerza, tamano del texto, legibilidad,
   capsula del reproductor, densidad, controles, movimiento y presets.
-- Presets: **Equilibrado**, **Cristal**, **Rendimiento** y **Accesible**
-  cambian varios valores de una vez. Tocar un ajuste suelto deja el preset en
-  personalizado, para no engañar sobre lo que esta puesto.
+- Presets: **Equilibrado**, **Cristal**, **Cristal PC**, **Rendimiento** y
+  **Accesible** cambian varios valores de una vez. Tocar un ajuste suelto deja
+  el preset en personalizado, para no engañar sobre lo que esta puesto.
+  **Cristal PC** es el que saca mas partido a la vista de escritorio.
 - El logo de la extension (`icon.svg`) es propio: dos capas de vidrio
   inclinadas y una onda de sonido. No usa ninguna marca de Spotify.
 
@@ -117,9 +118,13 @@ iguales activas se pisan entre si. La de celular y la de PC si conviven.
   todo el ancho, capsula flotante abajo y tres pestanas.
 - **Escritorio**: deja Spotify como esta y solo lo viste de cristal. La barra
   lateral, el contenido, el panel derecho y la barra de reproduccion se quedan
-  en su sitio, con esquinas de vidrio, filo de luz y el tinte de la portada. El
-  scroll funciona como en Spotify, con su barra. Como no mueve nada de sitio,
-  no puede descolocar la maquetacion.
+  en su sitio, con vidrio por capas: luz de la portada de fondo, tinte, filo de
+  luz arriba, sombra que sube desde abajo, grano finisimo y contorno de un
+  pixel. Las filas de lista responden al raton y al teclado, las tarjetas
+  suben dos pixeles al pasar por encima, el progreso lleva su esfera de vidrio
+  y los menus flotan con su propio desenfoque. Respeta el modo claro del
+  sistema. El scroll funciona como en Spotify, con su barra. Como no mueve nada
+  de sitio, no puede descolocar la maquetacion.
 - **Clasica**: Spotify sin tocar, como lo entrega.
 
 En la de PC la vista de arranque es **Escritorio**; en la de celular, **App
@@ -131,7 +136,7 @@ ajustes son iguales en las dos.
 Con Spotify abierto, toca el icono de Spotify Mobile View en la barra de Orion.
 Sale el panel, agrupado en cuatro partes:
 
-- **Presets**: Equilibrado, Cristal, Rendimiento y Accesible.
+- **Presets**: Equilibrado, Cristal, **Cristal PC**, Rendimiento y Accesible.
 - **Apariencia**: vista (app movil, escritorio o clasica), cristal, profundidad,
   desenfoque, opacidad del vidrio, tinte (portada o fijo) con su fuerza, tamano
   del texto y legibilidad.
@@ -146,7 +151,7 @@ Que hace cada ajuste, en corto:
 | Desenfoque | Afina solo el desenfoque; al 0% el vidrio queda sin blur |
 | Opacidad del vidrio | Cuanto tapa lo que hay detras |
 | Fuerza del tinte | Acerca el color al gris (bajo) o lo aviva (alto) |
-| Legibilidad | Aclara el texto secundario, el que cuesta leer |
+| Legibilidad | Aclara el texto secundario; en escritorio espesa el velo de los paneles |
 | Capsula del reproductor | Apagada quedan solo las pestanas |
 | Densidad | Compacta, normal o espaciada: margenes de la capsula |
 | Controles | Minimos deja solo reproducir y la rueda |
@@ -219,3 +224,7 @@ Con ese texto se corrige la vista sin adivinar nombres.
 - La vista de escritorio necesita que Spotify conserve sus nombres de prueba.
   Si cambian, esa pieza se queda sin vestir, pero la pagina sigue funcionando:
   no hay nada recolocado que pueda romperse.
+- La refraccion real del vidrio de iOS (que el borde deforme lo de detras) no
+  se puede hacer de forma fiable con `backdrop-filter: url(...)` en WebKit: se
+  imita con filo de luz y grano. El brillo que sigue al puntero tampoco esta:
+  pediria escuchar el raton en cada movimiento.

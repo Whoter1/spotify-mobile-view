@@ -168,8 +168,15 @@
     );
 
     const presets = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Presets' });
+    const presetLabels = {
+      balanced: 'Equilibrado',
+      crystal: 'Cristal',
+      performance: 'Rendimiento',
+      accessible: 'Accesible',
+      desktop: 'Cristal PC',
+    };
     for (const name of settings.presetNames) {
-      const label = { balanced: 'Equilibrado', crystal: 'Cristal', performance: 'Rendimiento', accessible: 'Accesible' }[name] || name;
+      const label = presetLabels[name] || name;
       const button = el('button', { type: 'button', class: 'spgem-seg-item', text: label });
       button.classList.toggle('is-on', value().preset === name);
       button.addEventListener('click', () => {

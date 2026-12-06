@@ -8,8 +8,12 @@ publicaciones** en el mismo repositorio:
 | `latest` | `spotify-mobile-view.zip` | Celular: vista app movil |
 | `pc` | `spotify-glass-pc.zip` | Computadora: vista escritorio |
 
-- Celular: https://github.com/Whoter1/spotify-mobile-view/releases/latest/download/spotify-mobile-view.zip
+- Celular: https://github.com/Whoter1/spotify-mobile-view/releases/download/latest/spotify-mobile-view.zip
 - PC: https://github.com/Whoter1/spotify-mobile-view/releases/download/pc/spotify-glass-pc.zip
+
+Los enlaces llevan la etiqueta: `releases/latest/...` NO, porque esa direccion
+es el release mas nuevo por fecha (el de PC) y devuelve 404 al pedir el ZIP de
+celular. Asi los dos enlaces funcionan siempre.
 
 El flujo `.github/workflows/extension-zip.yml` empaqueta las dos en cada push a
 `main`: la de PC es la misma copia con `BUILD_MODE = 'desktop'` en
@@ -143,6 +147,17 @@ Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.7.0
 - Workflow: convierte el SVG, reescribe los `icons` del manifiesto solo si los
   PNG son validos y empaqueta diez archivos mas los iconos.
 
+
+## 8.8.1: el enlace de celular daba 404 (corregido en el flujo)
+- El flujo publicaba bien los dos ZIP, pero el enlace de celular usaba
+  `releases/latest/...`, y GitHub resuelve eso como "el release mas nuevo por
+  fecha": el de PC, que no tiene ese archivo. Ahora los enlaces llevan la
+  etiqueta (`download/latest`, `download/pc`).
+- El flujo comprueba el contenido de los dos ZIP (los diez archivos, el nombre de
+  PC y `BUILD_MODE`), y despues pregunta a GitHub por el tamano de cada archivo
+  publicado: un ZIP incompleto o que no llego a la release para el flujo.
+- Las dos releases actualizan titulo y notas con la version en cada push
+  (`gh release edit`), porque `gh release upload --clobber` no las toca.
 
 ## 8.8.0: gestos y horizontal (sin verificar en Orion ni en un telefono de lado)
 - `layout.js`: seccion "Gestos". Se escucha `touchstart`/`touchend` en captura y

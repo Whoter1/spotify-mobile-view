@@ -126,22 +126,60 @@ jobs:
           PY
           (cd pc && zip -j ../spotify-glass-pc.zip manifest.json style.css content.js dom.js layout.js settings.js ui.js panel.html panel.js icon.svg $extra)
 
+      # El nombre del enlace es el de la etiqueta, no /releases/latest: esa
+      # direccion es "el release mas nuevo por fecha" y puede ser el de PC.
       - name: Publicar el ZIP de celular
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VERSION=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
           gh release create latest spotify-mobile-view.zip \
             --target main \
-            --title "Spotify Mobile View (ZIP)" \
-            --notes "Archivo listo para instalar en Orion. Se regenera en cada cambio de main." \
+            --title "Spotify Mobile View $VERSION (ZIP)" \
+            --notes "Version $VERSION, lista para instalar en Orion. Se regenera en cada cambio de main." \
             || gh release upload latest spotify-mobile-view.zip --clobber
+          gh release edit latest \
+            --title "Spotify Mobile View $VERSION (ZIP)" \
+            --notes "Version $VERSION, lista para instalar en Orion. Se regenera en cada cambio de main."
 
       - name: Publicar el ZIP de PC
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VERSION=$(python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
           gh release create pc spotify-glass-pc.zip \
             --target main \
-            --title "Spotify Glass (PC)" \
-            --notes "Version de escritorio: el mismo cristal, con el reparto de Spotify intacto. Se regenera en cada cambio de main." \
+            --title "Spotify Glass (PC) $VERSION" \
+            --notes "Version $VERSION: el mismo cristal, con el reparto de Spotify intacto. Se regenera en cada cambio de main." \
             || gh release upload pc spotify-glass-pc.zip --clobber
+          gh release edit pc \
+            --title "Spotify Glass (PC) $VERSION" \
+            --notes "Version $VERSION: el mismo cristal, con el reparto de Spotify intacto. Se regenera en cada cambio de main."
+
+      # Sin esto, un ZIP incompleto pasaba como bueno y el fallo se veia al
+      # instalar en Orion. Aqui se para el flujo antes de publicar.
+      - name: Revisar que los dos ZIP esten completos
+        run: |
+          for file in manifest.json style.css content.js dom.js layout.js settings.js ui.js panel.html panel.js icon.svg; do
+            unzip -Z1 spotify-mobile-view.zip | grep -qx "$file" || { echo "falta $file en el ZIP de celular"; exit 1; }
+            unzip -Z1 spotify-glass-pc.zip | grep -qx "$file" || { echo "falta $file en el ZIP de PC"; exit 1; }
+          done
+          unzip -p spotify-glass-pc.zip manifest.json | grep -q '"Spotify Glass (PC)"' || { echo "el nombre de PC no quedo en su manifiesto"; exit 1; }
+          unzip -p spotify-glass-pc.zip settings.js | grep -q "BUILD_MODE = 'desktop'" || { echo "la vista de PC no quedo en sus ajustes"; exit 1; }
+          unzip -p spotify-mobile-view.zip settings.js | grep -q "BUILD_MODE = 'mobile'" || { echo "la vista de celular no quedo en sus ajustes"; exit 1; }
+          echo "los dos ZIP estan completos"
+
+      # Lo que de verdad se descarga: se pregunta a GitHub por el tamano de cada
+      # archivo en su release, que es lo que ve Orion al abrir el enlace.
+      - name: Comprobar que los ZIP se pueden descargar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for pair in "latest spotify-mobile-view.zip" "pc spotify-glass-pc.zip"; do
+            set -- $pair
+            tam=$(gh release view "$1" --json assets --jq ".assets[] | select(.name==\"$2\") | .size")
+            if [ -z "$tam" ] || [ "$tam" -lt 1000 ]; then
+              echo "el ZIP de $1 no esta en su release"; exit 1
+            fi
+            echo "$1: $2 ($tam bytes)"
+          done

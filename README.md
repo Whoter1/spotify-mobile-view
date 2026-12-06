@@ -18,8 +18,12 @@ corresponde a cada aparato:
 Las dos se pueden tener instaladas a la vez: llevan nombre distinto y cada una
 guarda sus propios ajustes.
 
-- Celular: https://github.com/Whoter1/spotify-mobile-view/releases/latest/download/spotify-mobile-view.zip
+- Celular: https://github.com/Whoter1/spotify-mobile-view/releases/download/latest/spotify-mobile-view.zip
 - PC: https://github.com/Whoter1/spotify-mobile-view/releases/download/pc/spotify-glass-pc.zip
+
+Los dos enlaces llevan la etiqueta en medio (`download/latest`, `download/pc`).
+No uses `releases/latest/…`: esa direccion es "el release mas nuevo por
+fecha", y como el de PC se publica despues, lleva al ZIP equivocado y da 404.
 
 Las dos salen del mismo repositorio, asi que lo que se arregla en una esta en
 la otra. La de PC es esta misma con la vista **Escritorio** por defecto.

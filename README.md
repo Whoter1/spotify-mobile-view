@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.7.0
+# Spotify Mobile View 8.8.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -36,6 +36,14 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   musica sigue sonando por el reproductor de Spotify.
 - Tres pestanas: Inicio, Buscar y Biblioteca, con una lente de vidrio que se
   desliza bajo la que esta activa.
+- Gestos en la capsula: deslizarla a los lados cambia de pestana, hacia arriba
+  abre el reproductor completo y hacia abajo lo cierra (o cierra el cajon). En la
+  hoja del reproductor, bajar la cierra. Se apagan desde el panel. Solo cuentan
+  los gestos que empiezan en la capsula o en la hoja, no en los carruseles de
+  Spotify ni en el borde de la pantalla, que en Orion es la vuelta atras.
+- Horizontal: con el telefono de lado la capsula se pone en una fila con el
+  reproductor y las pestanas en solo iconos, para no comerse el poco alto.
+  Tambien se recorta la barra de arriba.
 - Biblioteca y cola se abren como cajon a pantalla completa. Si Spotify tiene
   la biblioteca en modo carril (solo iconos), la extension le pide abrirla para
   que se lean los nombres y tocar una lista la abra en vez de reproducirla. Al
@@ -140,7 +148,8 @@ Sale el panel, agrupado en cuatro partes:
 - **Apariencia**: vista (app movil, escritorio o clasica), cristal, profundidad,
   desenfoque, opacidad del vidrio, tinte (portada o fijo) con su fuerza, tamano
   del texto y legibilidad.
-- **Diseño**: capsula del reproductor, densidad y controles de la capsula.
+- **Diseño**: capsula del reproductor, densidad, controles de la capsula y
+  gestos.
 - **Accesibilidad y rendimiento**: movimiento, y el boton **Restablecer todo**.
 
 Que hace cada ajuste, en corto:
@@ -155,6 +164,7 @@ Que hace cada ajuste, en corto:
 | Capsula del reproductor | Apagada quedan solo las pestanas |
 | Densidad | Compacta, normal o espaciada: margenes de la capsula |
 | Controles | Minimos deja solo reproducir y la rueda |
+| Gestos | Apagados, la capsula solo se toca: sin deslizar entre pestanas ni abrir el reproductor |
 | Movimiento | Apagado quita muelles y transiciones |
 
 Los cambios se aplican al momento en la pestana de Spotify, sin recargarla, y
@@ -221,6 +231,12 @@ Con ese texto se corrige la vista sin adivinar nombres.
   fabrica: la extension no depende de ellos.
 - Los presets son combinaciones de los mismos ajustes que se pueden tocar a
   mano; no cambian nada que no este en la lista del panel.
+- Los gestos solo se leen cuando empiezan en la capsula. Los bordes de la
+  pantalla no se usan a proposito: en Orion el gesto de borde es la vuelta atras
+  y sacaria de Spotify. Deslizar sobre un carrusel de Spotify tampoco hace nada.
+- En horizontal el reparto nuevo no esta probado en un telefono de verdad: la
+  capsula mide unos 60 px en teoria, pero el alto real lo pone la medida de la
+  propia capsula. Si algo se ve apretado, el Informe lo dice.
 - La vista de escritorio necesita que Spotify conserve sus nombres de prueba.
   Si cambian, esa pieza se queda sin vestir, pero la pagina sigue funcionando:
   no hay nada recolocado que pueda romperse.

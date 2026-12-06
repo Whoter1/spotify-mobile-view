@@ -17,8 +17,9 @@ El flujo `.github/workflows/extension-zip.yml` empaqueta las dos en cada push a
 localStorage cambia con la publicacion (`spgem:ajustes:v6` / `spgem:ajustes:pc:v6`),
 asi pueden convivir instaladas.
 
-Archivos de la extension (todos en la raiz, sin subcarpetas):
-`manifest.json`, `style.css`, `content.js`, `dom.js`, `settings.js`, `ui.js`, `layout.js`, `README.md`.
+Archivos de la extension (todos en la raiz, sin subcarpetas): `manifest.json`,
+`style.css`, `content.js`, `dom.js`, `settings.js`, `ui.js`, `layout.js`,
+`panel.html`, `panel.js` e `icon.svg`.
 
 ## Que se estaba arreglando
 Al entrar a `open.spotify.com` en modo escritorio desde Orion, la Biblioteca
@@ -142,6 +143,44 @@ Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.7.0
 - Workflow: convierte el SVG, reescribe los `icons` del manifiesto solo si los
   PNG son validos y empaqueta diez archivos mas los iconos.
 
+
+## 8.8.0: gestos y horizontal (sin verificar en Orion ni en un telefono de lado)
+- `layout.js`: seccion "Gestos". Se escucha `touchstart`/`touchend` en captura y
+  pasivo, solo cuando el dedo empieza en `#spgem-pill` o en `#spgem-sheet-player`.
+  Umbral 26 px, 800 ms, y manda el eje que mas se movio (1.3 de proporcion).
+  - a los lados: `cycleTab()` entre Inicio, Buscar y Biblioteca;
+  - arriba: `Spgem.ui.openPlayer()`; abajo: cierra el reproductor o el cajon;
+  - en la hoja del reproductor, bajar la cierra.
+  Un gesto se traga el clic siguiente (500 ms, solo dentro de la capsula), para
+  que deslizar sobre el boton de reproducir no lo pulse.
+  NO se usan los bordes de la pantalla: en Orion el borde es la vuelta atras.
+- `settings.js`: ajuste `gestures` (por defecto `true`) y en `clean`.
+- `panel.html`/`panel.js`: interruptor **Gestos** en la parte Diseño.
+- `style.css`: `@media (orientation: landscape) and (max-height: 560px)` pone la
+  capsula en una fila (reproductor y pestanas en solo icono), encoge la caratula
+  a 32 px, la esfera de reproducir a 38 px y la barra de arriba a 44 px. El alto
+  real lo mide el observador de tamano, asi que el margen del contenido se
+  ajusta solo.
+
+## 8.7.1: iconos y presets del panel (sin verificar)
+- Nueva seccion "Gestos" y preset Cristal PC documentados; version 8.8.0 en
+  manifiesto, `layout.js`, `style.css` y README.
+
+## 8.7.0: vista de escritorio con vidrio (sin verificar en un Mac)
+- `layout.js`: `isDeskView()`, `refresh()` para escritorio, `markDesk()` marca
+  `data-spgem-desk` sin tocar el reparto de Spotify, `clearMobileMarks()` al
+  cambiar de vista.
+- `style.css`: todo cuelga de `html.spgem-desktop`, con luz de la portada en el
+  fondo, modo claro real y barra de scroll propia.
+- Flujo `extension-zip.yml`: dos jobs (`desktop: true`), dos ZIP y dos releases:
+  `latest` (celular) y `pc` (escritorio). La version de PC cambia `BUILD_MODE` a
+  `'desktop'` y el nombre del manifiesto.
+
+## 8.6.0: logo, presets y ajustes ampliados (sin verificar)
+- `icon.svg` nuevo; el flujo lo convierte a PNG (librsvg, ImageMagick o Inkscape)
+  y solo declara en el manifiesto los PNG que salieron bien.
+- Ajustes nuevos: `blur`, `alpha`, `tintStrength`, `legibility`, `motion`,
+  `player`, `density`, `controls` y `preset`.
 
 ## 8.4.0: panel del icono y encendido/apagado (sin verificar en Orion)
 Segun la tabla oficial de Kagi (`help.kagi.com/orion/browser-extensions/webext-api-coverage.html`)

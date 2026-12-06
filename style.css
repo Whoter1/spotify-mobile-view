@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.7.0
+/* Spotify Mobile View 8.8.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -1620,5 +1620,71 @@ html.spgem.spgem-desktop.spgem-still :is([role="menu"], [role="dialog"]) {
   html.spgem.spgem-desktop [data-spgem-desk="right"],
   html.spgem.spgem-desktop [data-spgem-desk="player"] {
     background-color: rgba(17, 15, 23, .97) !important;
+  }
+}
+
+
+/* ------------------------------------------------------- horizontal -- */
+
+/* En horizontal el telefono deja poco alto (393 px): una capsula abajo como la
+ * de pie se comia casi un tercio de la pantalla. Aqui se pone de lado, con el
+ * reproductor y las pestanas en la misma fila, solo iconos, y se queda en unos
+ * 60 px. El alto real lo sigue midiendo el observador de tamano. */
+@media (orientation: landscape) and (max-height: 560px) {
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) #spgem-pill {
+    left: max(8px, env(safe-area-inset-left, 0px));
+    right: max(8px, env(safe-area-inset-right, 0px));
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 22px;
+  }
+
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) #spgem-player {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 3px 4px;
+  }
+
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) #spgem-art {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) #spgem-progress {
+    height: 10px;
+  }
+
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) .spgem-play {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* Las pestanas pasan a solo icono: con el nombre no caben al lado. La lente
+   * se recoloca sola, porque se mide sobre el boton activo. */
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) #spgem-tabs {
+    flex: 0 0 auto;
+    width: auto;
+    max-height: none;
+    gap: 2px;
+    padding: 0;
+  }
+
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) .spgem-tab {
+    width: 40px;
+    flex: 0 0 auto;
+    padding: 6px 0 4px;
+  }
+
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) .spgem-tab span {
+    display: none;
+  }
+
+  /* La barra de arriba tambien se recorta: su alto lo mide el observador. */
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) [data-spgem-root] > [data-spgem-area="banner"] {
+    height: calc(44px + env(safe-area-inset-top, 0px)) !important;
+    min-height: calc(44px + env(safe-area-inset-top, 0px)) !important;
   }
 }

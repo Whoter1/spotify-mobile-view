@@ -30,6 +30,9 @@
     player: true,
     density: 'normal',
     controls: 'full',
+    /* Gestos en la capsula: deslizar a los lados cambia de pestana, arriba abre
+     * el reproductor y abajo lo cierra. Apagados, todo se toca como antes. */
+    gestures: true,
     preset: 'balanced',
   };
 
@@ -133,6 +136,7 @@
     if (inRange(patch.legibility, 100, 160)) out.legibility = Math.round(patch.legibility);
     if (typeof patch.motion === 'boolean') out.motion = patch.motion;
     if (typeof patch.player === 'boolean') out.player = patch.player;
+    if (typeof patch.gestures === 'boolean') out.gestures = patch.gestures;
     if (patch.density === 'compact' || patch.density === 'normal' || patch.density === 'roomy') {
       out.density = patch.density;
     }

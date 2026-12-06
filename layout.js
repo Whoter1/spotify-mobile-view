@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.7.0';
+  const VERSION = '8.8.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -39,6 +39,7 @@
     mode: '',
     on: true,
     deskMarked: false,
+    gesturesBound: false,
   });
 
   /* ------------------------------------------------------------------ */
@@ -1334,6 +1335,7 @@
       'Capsula: ' + (settings.player === false ? 'sin reproductor' : 'con reproductor') +
         ' | densidad ' + settings.density +
         ' | controles ' + settings.controls +
+        ' | gestos ' + (settings.gestures === false ? 'apagados' : 'encendidos') +
         ' | movimiento ' + (settings.motion === false ? 'apagado' : 'encendido')
     );
     if (isDeskView()) {
@@ -1345,6 +1347,13 @@
     lines.push('Hoja de estilo: ' + (cssReady() || app.sheet || app.styleEl ? 'cargada' : 'NO CARGADA') + (app.cssError ? ' (' + app.cssError + ')' : ''));
     lines.push('CSS aplicado: ' + (cssReady() ? 'si' : 'NO'));
     lines.push('Ventana: ' + window.innerWidth + 'x' + window.innerHeight + ' | pantalla: ' + screen.width + 'x' + screen.height);
+    /* La capsula de lado solo se pone con la pantalla horizontal y baja: aqui
+     * se ve si esa regla esta entrando. */
+    const flat = !!(window.matchMedia && window.matchMedia('(orientation: landscape)').matches);
+    lines.push(
+      'Horizontal: ' + (flat ? 'si' : 'no') +
+        ' | regla ' + (flat && window.innerHeight <= 560 ? 'aplicada' : 'no aplica')
+    );
     /* Si la vista se puede arrastrar en horizontal, aqui sale quien desborda. */
     const scroller = document.scrollingElement || HTML;
     lines.push(
@@ -1433,6 +1442,136 @@
     return lines.join('\n');
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Gestos                                                              */
+  /* ------------------------------------------------------------------ */
+
+  /* Solo se leen los gestos que empiezan en la capsula, que es nuestra: asi no
+   * se pisa el arrastre de los carruseles de Spotify ni la vuelta atras del
+   * borde de Orion. Un toque normal sigue siendo un toque: el gesto solo se
+   * dispara si el dedo recorre distancia y en una direccion clara. */
+  const SWIPE_MIN = 26;
+  const SWIPE_TIME = 800;
+  let touchStart = null;
+  let swallowUntil = 0;
+
+  const TAB_ORDER = ['home', 'search', 'library'];
+
+  function activeTab() {
+    const refs = app.refs.tabs || {};
+    for (const key of TAB_ORDER) {
+      if (refs[key] && refs[key].classList.contains('is-on')) return key;
+    }
+    if (HTML.getAttribute('data-spgem-library') === 'open') return 'library';
+    if (inSearchPath()) return 'search';
+    return 'home';
+  }
+
+  function cycleTab(step) {
+    const index = TAB_ORDER.indexOf(activeTab());
+    const next = TAB_ORDER[(index + step + TAB_ORDER.length) % TAB_ORDER.length];
+    goTab(next);
+  }
+
+  /* La hoja del reproductor: se abre con el gesto de arriba. */
+  const playerOpen = () => {
+    const sheet = document.getElementById('spgem-sheet-player');
+    return !!sheet && sheet.style.display === 'flex';
+  };
+
+  /* Tras un gesto, el clic que el navegador suelta al levantar el dedo se
+   * traga: si no, deslizar sobre el boton de reproducir lo pulsaba. */
+  function swallowNextClick() {
+    swallowUntil = Date.now() + 500;
+  }
+
+  function onTouchStart(event) {
+    const touch = event.touches && event.touches[0];
+    if (!touch) return;
+    /* Dos sitios propios donde empezar un gesto: la capsula y la hoja del
+     * reproductor, que es la que tapa la capsula cuando esta abierta. */
+    const inPill = !!app.refs.pill && app.refs.pill.contains(event.target);
+    const sheet = document.getElementById('spgem-sheet-player');
+    const inSheet = !inPill && !!sheet && sheet.style.display === 'flex' && sheet.contains(event.target);
+    if (!inPill && !inSheet) {
+      touchStart = null;
+      return;
+    }
+    touchStart = {
+      x: touch.clientX,
+      y: touch.clientY,
+      time: Date.now(),
+      zone: inPill ? 'pill' : 'sheet',
+    };
+  }
+
+  function onTouchEnd(event) {
+    const start = touchStart;
+    touchStart = null;
+    if (!start || !isMobileView()) return;
+    if (Spgem.settings.value.gestures === false) return;
+    const touch = event.changedTouches && event.changedTouches[0];
+    if (!touch) return;
+    if (Date.now() - start.time > SWIPE_TIME) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const across = Math.abs(dx);
+    const down = Math.abs(dy);
+    if (Math.max(across, down) < SWIPE_MIN) return;
+    /* En la hoja del reproductor solo cuenta bajar: es lo que la cierra. */
+    if (start.zone === 'sheet') {
+      if (dy > 0 && down > across * 1.3 && Spgem.ui) {
+        swallowNextClick();
+        Spgem.ui.closePlayer();
+      }
+      return;
+    }
+    /* Un gesto claro: manda el eje que mas se movio. */
+    if (across > down * 1.3) {
+      swallowNextClick();
+      cycleTab(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (down > across * 1.3) {
+      swallowNextClick();
+      if (dy < 0) {
+        if (Spgem.ui) Spgem.ui.openPlayer();
+      } else if (playerOpen()) {
+        if (Spgem.ui) Spgem.ui.closePlayer();
+      } else {
+        closeDrawers();
+      }
+    }
+  }
+
+  /* Se escucha una sola vez, en captura y sin bloquear el desplazamiento: un
+   * toque que no es gesto sigue igual. Los gestos se apagan desde el panel. */
+  function bindGestures() {
+    if (app.gesturesBound) return;
+    app.gesturesBound = true;
+    document.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
+    document.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
+    document.addEventListener(
+      'click',
+      (event) => {
+        if (Date.now() > swallowUntil) return;
+        if (!app.refs.pill || !app.refs.pill.contains(event.target)) return;
+        event.stopPropagation();
+        event.preventDefault();
+      },
+      true
+    );
+    /* Al cerrar el reproductor completo con el boton de la hoja, no queda
+     * ningun clic que tragarse. */
+    document.addEventListener(
+      'touchcancel',
+      () => {
+        touchStart = null;
+      },
+      { passive: true, capture: true }
+    );
+  }
+
   async function init() {
     if (app.ready) return;
     const styled = await injectStyle();
@@ -1459,6 +1598,7 @@
     }
 
     buildPill();
+    bindGestures();
     Spgem.settings.subscribe(applySettings);
     applySettings();
     app.ready = true;

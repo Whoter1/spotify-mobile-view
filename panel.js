@@ -18,6 +18,7 @@
     controls: $('controls'),
     player: $('player'),
     motion: $('motion'),
+    gestures: $('gestures'),
     reset: $('reset'),
     version: $('version'),
   };
@@ -45,6 +46,7 @@
   /* Los interruptores, por clave booleana. */
   const SWITCHES = [
     { key: 'player', button: nodes.player },
+    { key: 'gestures', button: nodes.gestures },
     { key: 'motion', button: nodes.motion },
   ].filter((item) => item.button);
 

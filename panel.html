@@ -20,30 +20,64 @@
 
       * { box-sizing: border-box; }
 
-      html, body { margin: 0; }
+      /* Una sola zona con desplazamiento, y con el alto de la hoja que abre
+         Orion, no con un numero fijo. Antes el documento bajaba y ademas .scroll
+         bajaba por su cuenta hasta 560 px, asi que la hoja cortaba el panel por
+         la mitad: los presets arriba sin titulo y Legibilidad, Diseno y
+         Restablecer fuera de la pantalla. El minimo evita que se aplaste. */
+      html,
+      body {
+        height: 100dvh;
+        min-height: 320px;
+      }
+
+      html,
+      body {
+        margin: 0;
+      }
+
+      /* El fondo va tambien en <html>: en la hoja de Orion el panel ocupa el
+         ancho de la pantalla y no queda una franja sin vestir al lado. */
+      html {
+        background: linear-gradient(180deg, #1b1727 0%, #0b0910 100%);
+      }
 
       body {
-        width: 330px;
-        padding: 14px 14px 16px;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        min-width: 320px;
+        max-width: 100vw;
+        padding: 14px 14px calc(12px + env(safe-area-inset-bottom, 0px));
         color: var(--ink);
         font: 14px/1.35 -apple-system, ui-rounded, system-ui, sans-serif;
         -webkit-text-size-adjust: 100%;
         -webkit-tap-highlight-color: transparent;
         -webkit-user-select: none;
         user-select: none;
+        overscroll-behavior: contain;
         background:
           radial-gradient(130% 90% at 18% -18%, rgba(var(--tint), .55) 0%, rgba(var(--tint), 0) 62%),
           linear-gradient(180deg, #1b1727 0%, #0b0910 100%);
       }
 
-      /* Orion puede abrir el panel como hoja: el alto maximo evita que los
-         ajustes se salgan de la pantalla en un telefono. */
+      /* Orion abre el panel como hoja: aqui baja solo la lista de ajustes y el
+         alto que queda lo dice el propio panel, no un numero fijo. */
       .scroll {
-        max-height: 560px;
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
         margin: 0 -4px;
         padding: 0 4px;
+      }
+
+      .head,
+      .state,
+      .foot {
+        flex: 0 0 auto;
       }
 
       .head {
@@ -292,8 +326,16 @@
 
       .wide:active { background: rgba(255, 255, 255, .16); }
 
+      /* Restablecer se queda fuera de la lista: con la hoja cortada seguia
+         fuera de la pantalla. Aqui siempre esta a la vista. */
+      .actions {
+        flex: 0 0 auto;
+        padding-top: 10px;
+      }
+
       .foot {
-        margin: 12px 0 0;
+        flex: 0 0 auto;
+        margin: 10px 0 0;
         font-size: 11px;
         line-height: 1.35;
         color: rgba(255, 255, 255, .45);
@@ -453,11 +495,11 @@
           </div>
           <p class="hint">Apagado quita muelles y transiciones, como la opcion del sistema.</p>
         </div>
-
-        <div class="card">
-          <button type="button" class="wide" id="reset">Restablecer todo</button>
-        </div>
       </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="wide" id="reset">Restablecer todo</button>
     </div>
 
     <p class="foot">

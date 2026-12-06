@@ -148,6 +148,20 @@ Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.7.0
   PNG son validos y empaqueta diez archivos mas los iconos.
 
 
+## 8.8.2: el panel del icono salia cortado (sin verificar en Orion)
+Foto del panel: se veian los presets, Extension, Apariencia y se cortaba en
+Legibilidad; faltaban Diseno, Gestos, Movimiento y Restablecer.
+Causa: dos zonas de desplazamiento a la vez. El documento bajaba y ademas
+`.scroll` bajaba por su cuenta hasta un `max-height` fijo de 560 px, asi que en
+una hoja de telefono (490x822) la lista quedaba cortada por la pantalla.
+- `panel.html` ahora: `body` en columna con `height: 100dvh` y `min-height`
+  320 px; encabezado, estado y pie sin encoger; **una sola** zona que baja
+  (`.scroll` con `flex: 1 1 auto; min-height: 0`, sin alto fijo).
+- **Restablecer todo** sale de la lista: ahora vive en `.actions`, siempre a la
+  vista, y ya no se atenua cuando la extension esta apagada.
+- El fondo tambien en `<html>`, para que en la hoja no quede una franja sin
+  vestir al lado del panel.
+
 ## 8.8.1: el enlace de celular daba 404 (corregido en el flujo)
 - El flujo publicaba bien los dos ZIP, pero el enlace de celular usaba
   `releases/latest/...`, y GitHub resuelve eso como "el release mas nuevo por

@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.8.1';
+  const VERSION = '8.8.2';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {

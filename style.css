@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.8.0
+/* Spotify Mobile View 8.8.1
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -400,6 +400,26 @@ html.spgem[data-spgem-library="open"] [data-testid^="LayoutResizer"] {
   display: none !important;
 }
 
+
+/* Spotify puede dejar la columna de la biblioteca con `display:none` hasta que
+ * el usuario la abre. El cajon es una capa fija nuestra, asi que se abre igual:
+ * el `display: flex` de la regla del cajon le gana por ir despues y con
+ * `!important`. Lo que no hay que hacer es confundir "no tiene caja" con "no
+ * tiene marca": el informe ahora distingue las dos cosas. */
+
+/* Nada ensancha la pagina mas alla de la ventana: en el telefono hay un ancho
+ * minimo de escritorio en algun contenedor de arriba, y eso dejaba el `body` en
+ * 800 px (el informe lo delataba como `documento 800/490`). */
+html.spgem:not(.spgem-classic):not(.spgem-desktop),
+html.spgem:not(.spgem-classic):not(.spgem-desktop) body {
+  max-width: 100vw !important;
+  min-width: 0 !important;
+}
+
+html.spgem:not(.spgem-classic):not(.spgem-desktop) body > * {
+  max-width: 100vw !important;
+  min-width: 0 !important;
+}
 
 /* --------------------------------------------------------------- la capsula -- */
 

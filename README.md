@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.8.0
+# Spotify Mobile View 8.8.1
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -65,7 +65,10 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   genero llevan esquinas de cristal, filo de luz y muelle al tocar. Las fotos de
   artistas se quedan redondas.
 - La pagina no se arrastra en horizontal: nada de huecos vacios al mover la
-  interfaz. Lo que sobresale se recorta.
+  interfaz. Lo que sobresale se recorta. Spotify pone un ancho minimo de
+  escritorio en algun contenedor de arriba (el `body` llegaba a 800 px en una
+  ventana de 490); la extension le suelta ese minimo y lo vuelve a soltar si
+  Spotify lo reimpone.
 - Al bajar por los resultados la capsula se encoge para dejar sitio y vuelve al
   subir, como las barras de iOS 26.
 - Ajustes en dos sitios con los mismos valores: el panel del icono en Orion y

@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.8.0';
+  const VERSION = '8.8.1';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -129,6 +129,7 @@
     if (!app.root) return;
     mark(app.root, 'data-spgem-root', '1');
     clearStale();
+    relaxAncestors();
     /* El contenido va primero: si alguna pieza comparte contenedor con el,
      * manda el contenido y las demas se quedan donde estan. */
     const order = ['main', 'banner', 'library', 'right', 'player', 'nav'];
@@ -151,6 +152,36 @@
       if (host && host.getAttribute('data-spgem-area') === key) continue;
       mark(node, 'data-spgem-part', key);
     }
+  }
+
+  /* Spotify se prepara para un monitor y pone un ancho minimo de escritorio
+   * (800 px) en algun contenedor de arriba. En un telefono eso ensancha el
+   * `body` y deja la pagina mas ancha que la ventana: el informe lo delataba con
+   * `body 800/800`. Se suelta ese minimo en la cadena de padres de la
+   * cuadricula, que es la unica que la extension conoce. */
+  const relaxed = [];
+
+  function relaxAncestors() {
+    if (!app.root || !app.root.parentElement) return;
+    let node = app.root.parentElement;
+    while (node && node !== document.documentElement) {
+      /* `min-width` en linea solo se toca una vez: se deja el estilo que traia
+       * Spotify para los demas y se apunta el valor para devolverlo. */
+      if (node !== document.body && !node.getAttribute(Spgem.OWN) && node.style.minWidth === '') {
+        relaxed.push({ node, before: node.style.minWidth });
+        node.style.setProperty('min-width', '0', 'important');
+      }
+      node = node.parentElement;
+    }
+  }
+
+  function unrelax() {
+    for (const item of relaxed) {
+      if (!item.node) continue;
+      item.node.style.removeProperty('min-width');
+      if (item.before) item.node.style.setProperty('min-width', item.before);
+    }
+    relaxed.length = 0;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1030,6 +1061,7 @@
     /* Sin ninguna pieza marcada no se toca el reparto de Spotify. */
     if (!app.root.querySelector(':scope > [data-spgem-area]')) {
       app.root.removeAttribute('data-spgem-root');
+      unrelax();
       return false;
     }
     pruneTopBar();
@@ -1060,6 +1092,23 @@
     const node = app.parts[key];
     return node && node.isConnected ? node : null;
   };
+
+  /* Estado real de la biblioteca para el informe: tener el nodo no es tener el
+   * cajon. Antes decia "marcada" solo porque el nodo existia, y eso despistaba
+   * cuando Spotify la tenia con `display:none`. */
+  function libraryMark() {
+    const node = livePart('library');
+    if (!node) return 'sin nodo';
+    const area = node.getAttribute('data-spgem-area');
+    const part = node.getAttribute('data-spgem-part');
+    const host = hostInRoot(node);
+    const hostArea = host ? host.getAttribute('data-spgem-area') : '';
+    if (area === 'library') return 'area library';
+    if (part === 'library') return 'part library';
+    if (hostArea === 'library') return 'area del padre';
+    if (!host) return 'sin caja (no cuelga de la raiz)';
+    return 'sin marcar (padre: ' + (hostArea || 'ninguna') + ')';
+  }
 
   /* Sonda barata: dice si Spotify ya dibujo la pieza que falta, por su nombre
    * de prueba. Es una consulta por pieza, no una vuelta por la pagina. */
@@ -1155,6 +1204,7 @@
       node.removeAttribute('data-spgem-hide');
     }
     app.root = null;
+    unrelax();
     pruneHistory = new WeakSet();
     pruneFullAt = 0;
   }
@@ -1271,6 +1321,13 @@
     const needed = desk ? !app.deskMarked : !app.root;
     if (on && (changed || needed)) refresh();
     measure();
+    /* Si la pagina vuelve a medir mas que la ventana, algo de Spotify reimpuso
+     * su ancho minimo: se suelta otra vez sin esperar a la siguiente vista. */
+    if (mobile) {
+      window.requestAnimationFrame(() => {
+        if (document.body.scrollWidth > window.innerWidth + 2) relaxAncestors();
+      });
+    }
   }
 
   function tick() {
@@ -1403,8 +1460,27 @@
     lines.push('Repaso de piezas: ' + lookTries + ' de ' + LOOK_MAX + ' busquedas hechas');
     lines.push(
       'Cajon: ' + (HTML.getAttribute('data-spgem-library') === 'open' ? 'biblioteca abierta' : 'cerrado') +
-        ' | biblioteca ' + (livePart('library') ? 'marcada' : 'sin marcar')
+        ' | biblioteca ' + libraryMark()
     );
+
+    /* Quien mide mas que la ventana: el `body` y sus hijos, que es donde Spotify
+     * pone el ancho minimo de escritorio. Los nombres ayudan a saber cual hay
+     * que soltar sin adivinar. */
+    const wide = [];
+    for (const node of [document.body, ...document.body.children]) {
+      if (!node || node.getAttribute(Spgem.OWN)) continue;
+      const style = getComputedStyle(node);
+      const width = Math.round(node.getBoundingClientRect().width);
+      const min = style.minWidth;
+      const looksWide = min && min !== '0px' && min !== 'auto';
+      if (width <= window.innerWidth + 1 && !looksWide) continue;
+      wide.push(
+        node.tagName.toLowerCase() +
+          (node.id ? '#' + node.id : '') +
+          ' ' + width + 'px minW ' + min
+      );
+    }
+    if (wide.length) lines.push('Anchos de mas: ' + wide.join(' | '));
 
     /* Arbol de la biblioteca: dice como esta montada por dentro, que es lo que
      * hace falta para colocarla como cajon sin adivinar. */

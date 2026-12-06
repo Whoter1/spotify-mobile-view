@@ -148,6 +148,22 @@ Version actual en `manifest.json`, `style.css`, `layout.js` y `README.md`: 8.7.0
   PNG son validos y empaqueta diez archivos mas los iconos.
 
 
+## 8.8.3: el panel seguia cortado; ahora los grupos se pliegan (sin verificar)
+La 8.8.2 (una sola zona de desplazamiento con `height: 100dvh`) no basto: la
+hoja de Orion recorta el panel en vez de darle un alto y dejar que baje. Con
+todo el contenido abierto el panel era mas alto que la hoja, asi que la parte de
+abajo (Diseno, Gestos, Movimiento, Restablecer) quedaba fuera y no habia forma
+de llegar a ella.
+- `panel.html`: los cuatro grupos son `<details class="group">` con
+  `<summary class="section">`, **plegados de arranque**. El panel entra en la
+  hoja sin desplazarse; al abrir un grupo, `.scroll` baja por dentro.
+- El interruptor general sigue siempre visible arriba y **Restablecer todo**
+  abajo, fuera de la lista.
+- La regla de "apagada atenua los ajustes" pasa a `.card:not(.power)`: dentro de
+  un `<details>`, la tarjeta es `:first-child` de su grupo y se libraba.
+- El CSS del panel ya no depende del alto de la ventana para el reparto: usa
+  columna con `min-height: 0` y deja que el unico limite sea la hoja.
+
 ## 8.8.2: el panel del icono salia cortado (sin verificar en Orion)
 Foto del panel: se veian los presets, Extension, Apariencia y se cortaba en
 Legibilidad; faltaban Diseno, Gestos, Movimiento y Restablecer.

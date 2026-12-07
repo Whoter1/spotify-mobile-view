@@ -1,5 +1,26 @@
 # Handoff: Spotify Mobile View — contexto para el siguiente chat
 
+## 8.9.0: animacion al tocar cualquier interfaz (sin verificar)
+Hecho lo que pedia `NOTA-ANIMACIONES.md`, ideas 1 y 2:
+- `layout.js`: seccion nueva "Toque: destello de vidrio y hundimiento".
+  `bindPress()` escucha `pointerdown` en captura y pasivo (nada de
+  `preventDefault`), un solo nodo `#spgem-press` reutilizado con
+  `element.animate()` (Web Animations) para el halo, y la clase `spgem-pressed`
+  para el hundimiento. `pressAllowed()` respeta `motion` y
+  `prefers-reduced-motion`. Se apaga con el ajuste **Movimiento**.
+- `style.css`: bloque "toque: el halo" con el halo
+  (`pointer-events: none !important`) y el hundimiento por tipo de pieza. **Sin
+  `will-change`**: crea backdrop root y apagaria el vidrio de debajo.
+  En `spgem-still` y en `prefers-reduced-motion` se anula solo el `transform`
+  del hundimiento y el halo; el `:active` propio de cada pieza sigue vivo.
+- El hundimiento no se aplica a los botones de Spotify (que ya tienen su
+  `:active`): solo a piezas nuestras, filas de lista y tarjetas.
+- Informe: linea nueva `Toque: activo/apagado | halo creado/sin crear |
+  hundido <etiqueta>`.
+- `NOTA-ANIMACIONES.md` actualizada con lo hecho y con la advertencia de
+  `will-change`; queda pendiente el resto de ideas (la 5 en adelante).
+
+
 Extension para Spotify Web con cristal liquido. Un solo codigo, **dos
 publicaciones** en el mismo repositorio:
 

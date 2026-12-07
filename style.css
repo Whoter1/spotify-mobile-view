@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.8.3
+/* Spotify Mobile View 8.9.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -1199,6 +1199,95 @@ html.spgem.spgem-solid [data-spgem-root] > [data-spgem-area="banner"] {
 }
 
 /* ------------------------------------------------- ajustes de la capsula -- */
+
+/* ------------------------------------------------------- toque: el halo -- */
+
+/* El halo que nace bajo el dedo. Es un nodo suelto, fijo, siempre por encima y
+ * siempre con `pointer-events: none`: si lo tocara, se comeria el toque y el
+ * boton dejaria de responder. Se coloca con `left`/`top` y se anima con
+ * `transform` y `opacity` desde JS. */
+html.spgem #spgem-press {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 132px;
+  height: 132px;
+  z-index: 2147482600;
+  border-radius: 50%;
+  pointer-events: none !important;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, .12) 42%, rgba(var(--spgem-tint), .1) 66%, rgba(var(--spgem-tint), 0) 78%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+  /* Nada de `will-change` aqui: convierte al nodo en backdrop root y apagaria
+   * el vidrio de lo que quede debajo (MDN, backdrop-filter). La animacion ya va
+   * por `transform` y `opacity`, que la tarjeta grafica mueve sola. */
+}
+
+/* El hundimiento: solo en las piezas que ya tienen su propio muelle, y con la
+ * misma fuerza que su `:active`, para que no se note doble ni mas flojo. Las
+ * piezas de Spotify se quedan con su efecto, que ya traen. */
+html.spgem .spgem-pressed.spgem-icon-btn:not(.spgem-play),
+html.spgem .spgem-pressed.spgem-tab {
+  transform: scale(.92) !important;
+  transition: transform .1s ease-out !important;
+}
+
+html.spgem .spgem-pressed.spgem-btn,
+html.spgem .spgem-pressed.spgem-seg-item {
+  transform: scale(.97) !important;
+  transition: transform .1s ease-out !important;
+}
+
+/* Filas y tarjetas: no tienen `:active` propio, asi que el hundimiento va con
+ * `transform`, que no obliga a recalcular la pagina. */
+html.spgem [data-testid="tracklist-row"].spgem-pressed {
+  transform: scale(.995) !important;
+  transition: transform .1s ease-out !important;
+}
+
+html.spgem :is([data-encore-id="card"], [data-testid*="card" i]).spgem-pressed {
+  transform: scale(.975) !important;
+  transition: transform .1s ease-out !important;
+}
+
+/* Sin movimiento, no hay halo ni hundimiento. Va despues de las reglas de
+ * arriba para ganarles, y cubre el ajuste del panel y la preferencia del
+ * sistema. Solo se anula el `transform` del hundimiento, no el de las piezas:
+ * su `:active` de siempre sigue funcionando. */
+html.spgem.spgem-still #spgem-press,
+html.spgem.spgem-still .spgem-pressed {
+  animation: none !important;
+  transition: none !important;
+  opacity: 0 !important;
+}
+
+html.spgem.spgem-still .spgem-pressed.spgem-icon-btn,
+html.spgem.spgem-still .spgem-pressed.spgem-tab,
+html.spgem.spgem-still .spgem-pressed.spgem-btn,
+html.spgem.spgem-still .spgem-pressed.spgem-seg-item,
+html.spgem.spgem-still [data-testid="tracklist-row"].spgem-pressed,
+html.spgem.spgem-still :is([data-encore-id="card"], [data-testid*="card" i]).spgem-pressed {
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.spgem #spgem-press,
+  html.spgem .spgem-pressed {
+    animation: none !important;
+    transition: none !important;
+    opacity: 0 !important;
+  }
+
+  html.spgem .spgem-pressed.spgem-icon-btn,
+  html.spgem .spgem-pressed.spgem-tab,
+  html.spgem .spgem-pressed.spgem-btn,
+  html.spgem .spgem-pressed.spgem-seg-item,
+  html.spgem [data-testid="tracklist-row"].spgem-pressed,
+  html.spgem :is([data-encore-id="card"], [data-testid*="card" i]).spgem-pressed {
+    transform: none !important;
+  }
+}
 
 /* Sin movimiento: lo mismo que pide prefers-reduced-motion, pero a mano desde
  * el panel. Las hojas siguen abriendose de golpe, sin animacion. */

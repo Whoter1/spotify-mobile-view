@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.8.3';
+  const VERSION = '8.9.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -40,6 +40,7 @@
     on: true,
     deskMarked: false,
     gesturesBound: false,
+    pressBound: false,
   });
 
   /* ------------------------------------------------------------------ */
@@ -1443,6 +1444,11 @@
         Spgem.stats.prune + ' barridos de la barra, ' + Spgem.stats.scan + ' escaneos'
     );
     lines.push('Tintes en memoria: ' + app.tintCache.size);
+    lines.push(
+      'Toque: ' + (pressAllowed() ? 'activo' : 'apagado') +
+        ' | halo ' + (pressNode && pressNode.isConnected ? 'creado' : 'sin crear') +
+        ' | hundido ' + (sinkNode ? sinkNode.tagName.toLowerCase() : 'no')
+    );
 
     const parts = Object.keys(app.parts).map((key) => {
       const node = app.parts[key];
@@ -1648,6 +1654,113 @@
     );
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Toque: destello de vidrio y hundimiento                             */
+  /* ------------------------------------------------------------------ */
+
+  /* Un solo listener delegado para toda la pagina. Cada toque hace nacer un
+   * halo en el punto exacto del dedo y hunde un poco la pieza; nada mas. Se
+   * animan solo `transform` y `opacity`, que mueve la tarjeta grafica: ni
+   * desenfoque ni sombras, que obligarian a recalcular. */
+  const PRESS_SELECTOR =
+    'button,a,[role="button"],[role="menuitem"],[role="tab"],[role="switch"],[data-testid="tracklist-row"]';
+
+  /* Donde el hundimiento no pisa el `:active` propio de Spotify: nuestras
+   * piezas, las filas y las tarjetas. Los botones de Spotify se quedan con su
+   * propio efecto, que ya tienen, para no verlo doble. */
+  const SINK_SELECTOR =
+    '#spgem-pill button:not(.spgem-play),#spgem-pill .spgem-tab,.spgem-sheet button,.spgem-sheet .spgem-tab,' +
+    '.spgem-btn,.spgem-seg-item,[data-testid="tracklist-row"],' +
+    '[data-encore-id="card"],[data-testid*="card" i]';
+
+  /* El halo mide lo mismo siempre: es un brillo, no un velo sobre la pieza. */
+  const PRESS_SIZE = 132;
+  const PRESS_MS = 420;
+
+  let pressNode = null;
+  let sinkNode = null;
+  let sinkTimer = 0;
+
+  /* Con el movimiento apagado no hay destello ni hundimiento: manda el ajuste
+   * del panel y tambien la preferencia del sistema. La vista clasica y la
+   * extension apagada no se tocan. */
+  function pressAllowed() {
+    if (!isMobileView() && !isDeskView()) return false;
+    if (Spgem.settings.value.motion === false) return false;
+    return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /* Un solo nodo, reutilizado: no se crea y se tira un elemento por toque. */
+  function pressLayer() {
+    if (pressNode && pressNode.isConnected) return pressNode;
+    pressNode = el('div', { id: 'spgem-press', 'aria-hidden': 'true' });
+    document.body.appendChild(pressNode);
+    return pressNode;
+  }
+
+  function flashPress(x, y) {
+    const node = pressLayer();
+    const half = PRESS_SIZE / 2;
+    node.style.left = Math.round(x - half) + 'px';
+    node.style.top = Math.round(y - half) + 'px';
+    if (typeof node.animate !== 'function') return;
+    try {
+      node.animate(
+        [
+          { transform: 'scale(.32)', opacity: 0 },
+          { transform: 'scale(1)', opacity: 1, offset: 0.3 },
+          { transform: 'scale(1.72)', opacity: 0 },
+        ],
+        { duration: PRESS_MS, easing: 'cubic-bezier(.2, .72, .3, 1)' }
+      );
+    } catch (error) {
+      /* sin Web Animations el toque se queda sin destello, y nada mas */
+    }
+  }
+
+  function sinkUp() {
+    window.clearTimeout(sinkTimer);
+    sinkTimer = 0;
+    if (!sinkNode) return;
+    sinkNode.classList.remove('spgem-pressed');
+    sinkNode = null;
+  }
+
+  function sinkDown(node) {
+    if (!node || sinkNode === node) return;
+    sinkUp();
+    sinkNode = node;
+    node.classList.add('spgem-pressed');
+    /* Un dedo que se queda apoyado no deja la pieza hundida para siempre. */
+    sinkTimer = window.setTimeout(sinkUp, 700);
+  }
+
+  function onPress(event) {
+    if (!pressAllowed()) return;
+    const target = event.target;
+    if (!target || typeof target.closest !== 'function') return;
+    const hit = target.closest(PRESS_SELECTOR);
+    /* El destello necesita un punto: con teclado no hay, y ahi solo va el
+     * hundimiento. */
+    if (hit && typeof event.clientX === 'number' && (event.clientX || event.clientY)) {
+      flashPress(event.clientX, event.clientY);
+    }
+    /* El cajon de la biblioteca y la hoja del reproductor tambien son nuestros
+     * y van dentro del selector de hundimiento. */
+    const sink = target.closest(SINK_SELECTOR);
+    if (sink) sinkDown(sink);
+  }
+
+  /* En captura y pasivo: un toque sigue siendo un toque de Spotify. Nada de
+   * `preventDefault` aqui. */
+  function bindPress() {
+    if (app.pressBound) return;
+    app.pressBound = true;
+    document.addEventListener('pointerdown', onPress, { passive: true, capture: true });
+    document.addEventListener('pointerup', sinkUp, { passive: true, capture: true });
+    document.addEventListener('pointercancel', sinkUp, { passive: true, capture: true });
+  }
+
   async function init() {
     if (app.ready) return;
     const styled = await injectStyle();
@@ -1675,6 +1788,7 @@
 
     buildPill();
     bindGestures();
+    bindPress();
     Spgem.settings.subscribe(applySettings);
     applySettings();
     app.ready = true;

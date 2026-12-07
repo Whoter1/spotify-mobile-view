@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.8.3
+# Spotify Mobile View 8.9.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -71,6 +71,10 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   Spotify lo reimpone.
 - Al bajar por los resultados la capsula se encoge para dejar sitio y vuelve al
   subir, como las barras de iOS 26.
+- Toque: cada clic o toque hace nacer un halo de vidrio en el punto exacto del
+  dedo, con el tinte de la portada, y hunde un poco la pieza. Solo se animan
+  `transform` y `opacity`, asi que no cuesta fluidez. Se apaga con **Movimiento**
+  o con la preferencia de menos movimiento del sistema.
 - Ajustes en dos sitios con los mismos valores: el panel del icono en Orion y
   la rueda dentada de dentro de Spotify. Vista app movil o clasica, cristal
   completo, ligero o solido, profundidad del vidrio, desenfoque, opacidad,
@@ -172,7 +176,7 @@ Que hace cada ajuste, en corto:
 | Densidad | Compacta, normal o espaciada: margenes de la capsula |
 | Controles | Minimos deja solo reproducir y la rueda |
 | Gestos | Apagados, la capsula solo se toca: sin deslizar entre pestanas ni abrir el reproductor |
-| Movimiento | Apagado quita muelles y transiciones |
+| Movimiento | Apagado quita muelles, transiciones y el destello del toque |
 
 Los cambios se aplican al momento en la pestana de Spotify, sin recargarla, y
 se guardan en el navegador. El panel no tiene ajustes propios: lee y escribe los
@@ -259,3 +263,7 @@ Con ese texto se corrige la vista sin adivinar nombres.
   se puede hacer de forma fiable con `backdrop-filter: url(...)` en WebKit: se
   imita con filo de luz y grano. El brillo que sigue al puntero tampoco esta:
   pediria escuchar el raton en cada movimiento.
+- El destello del toque anima el toque, no su resultado: la extension no puede
+  saber si Spotify abrio la lista o acepto el clic. Donde Spotify ya tiene su
+  propio `:active` se deja solo el suyo, para no verlo doble. Con teclado no hay
+  punto de toque, asi que ahi solo va el hundimiento.

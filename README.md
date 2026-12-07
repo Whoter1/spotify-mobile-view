@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.9.0
+# Spotify Mobile View 8.9.1
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -188,13 +188,13 @@ pestana. En versiones anteriores el icono no abre nada: usa la rueda que hay
 dentro de Spotify, que tiene los mismos ajustes. Si no hay ninguna pestana de
 Spotify abierta, el panel lo dice en vez de quedarse en blanco.
 
-El panel se ajusta al alto de la hoja que abre Orion: el encabezado y el estado
-se quedan arriba, los ajustes bajan solos dentro y **Restablecer todo** se queda
-fijo abajo. Los cuatro grupos (**Presets**, **Apariencia**, **Diseno**,
-**Accesibilidad y rendimiento**) van plegados y se abren al tocarlos, porque con
-todo abierto el panel era mas alto que la hoja y Orion cortaba los ajustes de
-abajo: primero el documento bajaba y ademas la lista bajaba por su cuenta hasta
-560 px. Si un grupo abierto no cabe, la lista vuelve a bajar por dentro.
+El panel se ajusta solo: no tiene alto fijo ni una caja con su propio
+desplazamiento. Baja el documento entero, que es lo unico que conoce el alto
+real de la hoja que abre Orion. Antes fijaba `100dvh` y la lista tenia su propio
+scroll: como la hoja es mas baja que la ventana, el final de la lista quedaba por
+debajo del borde y **no habia forma de llegar** a Legibilidad ni a los ajustes
+siguientes. Los cuatro grupos (**Presets**, **Apariencia**, **Diseno**,
+**Accesibilidad y rendimiento**) siguen plegados y se abren al tocarlos.
 
 ## Archivos
 

@@ -20,20 +20,25 @@
 
       * { box-sizing: border-box; }
 
-      /* Una sola zona con desplazamiento, y con el alto de la hoja que abre
-         Orion, no con un numero fijo. Antes el documento bajaba y ademas .scroll
-         bajaba por su cuenta hasta 560 px, asi que la hoja cortaba el panel por
-         la mitad: los presets arriba sin titulo y Legibilidad, Diseno y
-         Restablecer fuera de la pantalla. El minimo evita que se aplaste. */
-      html,
-      body {
-        height: 100dvh;
-        min-height: 320px;
-      }
-
+      /* El panel no fija su alto: crece con su contenido y baja el documento.
+         Antes se ponia `height: 100dvh` con la lista en su propia caja, pero la
+         hoja que abre Orion es mas baja que la ventana: el final de la lista
+         quedaba por debajo del borde de la hoja y no habia forma de alcanzar
+         Legibilidad ni lo de despues. Un solo scroll, el del documento, siempre
+         llega al final. */
       html,
       body {
         margin: 0;
+        height: auto;
+        min-height: 0;
+      }
+
+      /* Ningun contenedor de arriba recorta el desplazamiento del documento. */
+      html,
+      body,
+      .scroll {
+        overflow: visible;
+        max-height: none;
       }
 
       /* El fondo va tambien en <html>: en la hoja de Orion el panel ocupa el
@@ -43,8 +48,6 @@
       }
 
       body {
-        display: flex;
-        flex-direction: column;
         width: 100%;
         min-width: 320px;
         max-width: 100vw;
@@ -55,29 +58,22 @@
         -webkit-tap-highlight-color: transparent;
         -webkit-user-select: none;
         user-select: none;
-        overscroll-behavior: contain;
+        overscroll-behavior-y: auto;
         background:
           radial-gradient(130% 90% at 18% -18%, rgba(var(--tint), .55) 0%, rgba(var(--tint), 0) 62%),
           linear-gradient(180deg, #1b1727 0%, #0b0910 100%);
       }
 
-      /* Orion abre el panel como hoja: aqui baja solo la lista de ajustes y el
-         alto que queda lo dice el propio panel, no un numero fijo. */
+      /* La lista es un bloque normal: el desplazamiento lo lleva el documento,
+         que es el unico que conoce su altura real. */
       .scroll {
-        flex: 1 1 auto;
-        min-height: 0;
-        max-height: none;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        overscroll-behavior: contain;
         margin: 0 -4px;
         padding: 0 4px;
       }
 
-      /* Los grupos se pliegan: con todo abierto el panel era mas alto que la
-         hoja y Orion cortaba los ajustes de abajo (Legibilidad, Diseno,
-         Movimiento y Restablecer). Plegados, el panel entra en la hoja; al abrir
-         uno, la lista vuelve a bajar por dentro. */
+      /* Los grupos se pliegan: con todo abierto el panel es larguisimo. El que
+         esta abierto crece lo que necesite y el documento baja: no hay caja con
+         alto fijo que lo recorte. */
       .group {
         display: flex;
         flex-direction: column;
@@ -109,12 +105,6 @@
 
       .group[open] > summary::after {
         content: "−";
-      }
-
-      .head,
-      .state,
-      .foot {
-        flex: 0 0 auto;
       }
 
       .head {
@@ -364,15 +354,13 @@
 
       .wide:active { background: rgba(255, 255, 255, .16); }
 
-      /* Restablecer se queda fuera de la lista: con la hoja cortada seguia
-         fuera de la pantalla. Aqui siempre esta a la vista. */
+      /* Restablecer va al final del documento, como el resto: con el scroll del
+         documento se llega a el bajando. */
       .actions {
-        flex: 0 0 auto;
         padding-top: 10px;
       }
 
       .foot {
-        flex: 0 0 auto;
         margin: 10px 0 0;
         font-size: 11px;
         line-height: 1.35;

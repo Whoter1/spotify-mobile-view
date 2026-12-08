@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.9.1
+# Spotify Mobile View 8.9.2
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -149,6 +149,14 @@ iguales activas se pisan entre si. La de celular y la de PC si conviven.
 En la de PC la vista de arranque es **Escritorio**; en la de celular, **App
 movil**. El interruptor de encendida/apagada, el panel del icono y el resto de
 ajustes son iguales en las dos.
+
+## La hoja de la rueda (dentro de Spotify)
+
+La rueda dentada de la capsula abre esta hoja. Es una columna con la cabecera
+(**Interfaz** y la X de cerrar) **fija arriba** y el cuerpo de ajustes que baja
+por dentro, con un alto que siempre cabe en la pantalla. Antes bajaba la tarjeta
+entera: como es mas alta que la pantalla, la cabecera quedaba fuera de la vista y
+no habia forma de volver a ella. Ahora la X siempre esta a la vista.
 
 ## El panel del icono
 

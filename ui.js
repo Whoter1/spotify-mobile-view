@@ -16,9 +16,18 @@
   const CARD_STYLE =
     'width:100%;max-width:520px;max-height:84vh;overflow:auto;-webkit-overflow-scrolling:touch;';
 
+  /* La hoja de ajustes es la unica que necesita cabecera fija: se le pone un
+   * alto que siempre cabe en la pantalla, contando el relleno de la hoja. */
+  const SETTINGS_CARD_STYLE =
+    'width:100%;max-width:520px;max-height:calc(100dvh - 20px);' +
+    'display:flex;flex-direction:column;overflow:hidden;';
+
   function makeSheet(id) {
     const wrap = el('div', { id, class: 'spgem-sheet', style: SHEET_STYLE });
-    const card = el('div', { class: 'spgem-sheet-card', style: CARD_STYLE });
+    /* La de ajustes lleva cabecera fija y cuerpo que baja; las demas, una
+     * tarjeta normal que baja entera. */
+    const style = id === 'spgem-sheet-settings' ? SETTINGS_CARD_STYLE : CARD_STYLE;
+    const card = el('div', { class: 'spgem-sheet-card', style });
     if (Spgem.app && Spgem.app.cssFailed) {
       /* Sin el CSS de la extension la hoja no tendria fondo ni color. */
       card.style.background = 'rgba(20, 18, 26, .97)';
@@ -160,12 +169,20 @@
     const settings = Spgem.settings;
     const value = () => settings.value;
 
+    /* La tarjeta no baja por su cuenta: es una columna con la cabecera fija
+     * arriba y el cuerpo que baja. Antes bajaba la tarjeta entera, y como es mas
+     * alta que la pantalla, la cabecera ("Interfaz" y la X) se quedaba fuera de
+     * la vista y no habia manera de subir hasta ella. */
     card.appendChild(
       el('div', { class: 'spgem-head' }, [
         el('div', { class: 'spgem-head-title', text: 'Interfaz' }),
         iconButton('close', 'Cerrar', () => close('spgem-sheet-settings')),
       ])
     );
+
+    /* Todo lo demas vive aqui dentro y es lo unico que baja. */
+    const body = el('div', { class: 'spgem-sheet-body', id: 'spgem-settings-body' });
+    card.appendChild(body);
 
     const presets = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Presets' });
     const presetLabels = {
@@ -185,9 +202,9 @@
       });
       presets.appendChild(button);
     }
-    card.appendChild(field('Preset', presets));
+    body.appendChild(field('Preset', presets));
 
-    card.appendChild(
+    body.appendChild(
       field(
         'Extension',
         segmented(
@@ -201,9 +218,9 @@
       )
     );
 
-    card.appendChild(section('Apariencia'));
+    body.appendChild(section('Apariencia'));
 
-    card.appendChild(
+    body.appendChild(
       field(
         'Vista',
         segmented(
@@ -218,7 +235,7 @@
       )
     );
 
-    card.appendChild(
+    body.appendChild(
       field(
         'Cristal',
         segmented(
@@ -233,11 +250,11 @@
       )
     );
 
-    card.appendChild(slider('Profundidad', 60, 140, 5, () => value().depth, (next) => settings.set({ depth: next })));
-    card.appendChild(slider('Desenfoque', 0, 140, 5, () => value().blur, (next) => settings.set({ blur: next })));
-    card.appendChild(slider('Opacidad del vidrio', 60, 140, 5, () => value().alpha, (next) => settings.set({ alpha: next })));
+    body.appendChild(slider('Profundidad', 60, 140, 5, () => value().depth, (next) => settings.set({ depth: next })));
+    body.appendChild(slider('Desenfoque', 0, 140, 5, () => value().blur, (next) => settings.set({ blur: next })));
+    body.appendChild(slider('Opacidad del vidrio', 60, 140, 5, () => value().alpha, (next) => settings.set({ alpha: next })));
 
-    card.appendChild(
+    body.appendChild(
       field(
         'Tinte',
         segmented(
@@ -250,22 +267,22 @@
         )
       )
     );
-    card.appendChild(
+    body.appendChild(
       slider('Fuerza del tinte', 0, 140, 5, () => value().tintStrength, (next) => settings.set({ tintStrength: next }))
     );
 
-    card.appendChild(slider('Tamano del texto', 90, 130, 5, () => value().textSize, (next) => settings.set({ textSize: next })));
-    card.appendChild(
+    body.appendChild(slider('Tamano del texto', 90, 130, 5, () => value().textSize, (next) => settings.set({ textSize: next })));
+    body.appendChild(
       slider('Legibilidad', 100, 160, 5, () => value().legibility, (next) => settings.set({ legibility: next }))
     );
 
-    card.appendChild(section('Diseño'));
+    body.appendChild(section('Diseño'));
 
-    card.appendChild(
+    body.appendChild(
       toggle('Capsula del reproductor', () => value().player !== false, (next) => settings.set({ player: next }))
     );
 
-    card.appendChild(
+    body.appendChild(
       field(
         'Densidad',
         segmented(
@@ -280,7 +297,7 @@
       )
     );
 
-    card.appendChild(
+    body.appendChild(
       field(
         'Controles',
         segmented(
@@ -294,9 +311,13 @@
       )
     );
 
-    card.appendChild(section('Accesibilidad y rendimiento'));
+    body.appendChild(
+      toggle('Gestos en la capsula', () => value().gestures !== false, (next) => settings.set({ gestures: next }))
+    );
 
-    card.appendChild(toggle('Movimiento', () => value().motion !== false, (next) => settings.set({ motion: next })));
+    body.appendChild(section('Accesibilidad y rendimiento'));
+
+    body.appendChild(toggle('Movimiento', () => value().motion !== false, (next) => settings.set({ motion: next })));
 
     const report = el('pre', { class: 'spgem-report', id: 'spgem-report', text: '' });
     report.style.display = 'none';
@@ -326,9 +347,9 @@
       ui.openSettings();
     });
 
-    card.appendChild(footer);
-    card.appendChild(report);
-    card.appendChild(
+    body.appendChild(footer);
+    body.appendChild(report);
+    body.appendChild(
       el('div', {
         class: 'spgem-note',
         text:

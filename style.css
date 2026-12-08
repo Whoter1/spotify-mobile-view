@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.9.1
+/* Spotify Mobile View 8.9.2
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -750,6 +750,29 @@ html.spgem .spgem-head {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
+}
+
+/* El cuerpo de la hoja de ajustes: lo unico que baja. La cabecera ("Interfaz" y
+ * la X) se queda fija arriba aunque el cuerpo sea larguisimo, que era el fallo:
+ * la tarjeta entera bajaba y la cabecera quedaba fuera de la vista sin forma de
+ * volver a ella. */
+html.spgem .spgem-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  /* Un poco de aire abajo para que el ultimo ajuste no quede pegado al borde. */
+  padding-bottom: 4px;
+}
+
+/* En la hoja de ajustes la tarjeta es una columna: cabecera fija y cuerpo que
+ * baja. Se declara aqui y no en linea para que la vista clasica y el modo
+ * solido no la pisen. */
+html.spgem #spgem-sheet-settings .spgem-sheet-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 html.spgem .spgem-head-title {

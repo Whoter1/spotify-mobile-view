@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.10.1
+# Spotify Mobile View 8.10.2
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -20,6 +20,25 @@ guarda sus propios ajustes.
 
 - Celular: https://github.com/Whoter1/spotify-mobile-view/releases/download/latest/spotify-mobile-view.zip
 - PC: https://github.com/Whoter1/spotify-mobile-view/releases/download/pc/spotify-glass-pc.zip
+
+### El repositorio es privado
+
+Los dos enlaces **solo funcionan con la sesion de GitHub iniciada** en el
+navegador. Sin sesion, GitHub no dice "inicia sesion": devuelve **404 Not Found**,
+igual que si la pagina no existiera, para no revelar que el repositorio existe.
+Si el enlace "no carga", casi siempre es eso.
+
+Como descargarlo:
+
+1. En Orion (o en cualquier navegador), abre https://github.com e inicia sesion
+   con la cuenta duena del repositorio.
+2. Vuelve a abrir el enlace del ZIP. Ya descarga.
+
+Si aun asi no baja, entra por la pagina de la release, que pide la sesion de
+forma visible y tiene el archivo a la vista:
+
+- Celular: https://github.com/Whoter1/spotify-mobile-view/releases/tag/latest
+- PC: https://github.com/Whoter1/spotify-mobile-view/releases/tag/pc
 
 Los dos enlaces llevan la etiqueta en medio (`download/latest`, `download/pc`).
 No uses `releases/latest/…`: esa direccion es "el release mas nuevo por

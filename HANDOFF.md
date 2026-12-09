@@ -1,5 +1,21 @@
 # Handoff: Spotify Mobile View — contexto para el siguiente chat
 
+## El repositorio es privado, y eso no es un fallo
+`Whoter1/spotify-mobile-view` es privado a proposito. Consecuencia que costo una
+tarde entender: los enlaces de descarga
+(`releases/download/latest/...`) contestan **404 sin sesion de GitHub**, no
+"inicia sesion", porque GitHub oculta que el repositorio existe. Comprobado:
+`curl` al ZIP sin sesion devuelve 404, y `github_repo list` lo lista como
+`private`. Para bajar el ZIP hay que tener la sesion iniciada; la pagina de la
+release (`releases/tag/latest`) si pide la sesion de forma visible. El README lo
+explica en "El repositorio es privado" y el flujo deja el codigo HTTP en el
+registro. No cambiar la visibilidad sin pedirlo.
+
+## 8.10.2
+Solo documentacion y el flujo: el aviso de sesion en el README y un paso que
+registra el 404 esperado.
+
+
 ## 8.9.0: animacion al tocar cualquier interfaz (sin verificar)
 Hecho lo que pedia `NOTA-ANIMACIONES.md`, ideas 1 y 2:
 - `layout.js`: seccion nueva "Toque: destello de vidrio y hundimiento".

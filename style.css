@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.10.0
+/* Spotify Mobile View 8.10.1
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -1226,67 +1226,81 @@ html.spgem.spgem-solid [data-spgem-root] > [data-spgem-area="banner"] {
 /* ------------------------------------------------------- solo musica -- */
 
 /* La queja numero uno de la comunidad de Spotify: podcasts, audiolibros y
- * videos en medio de la musica. Se ocultan las piezas que Spotify marca como
- * tales, por su nombre de prueba y por su enlace. Es una regla de CSS y no
- * toca nada de la reproduccion: lo que suena sigue sonando. */
-html.spgem.spgem-music :is(
-  [data-testid*="episode" i],
-  [data-testid*="podcast" i],
-  [data-testid*="audiobook" i],
-  [data-testid*="video" i],
-  [data-testid*="show" i],
-  [data-testid*="dj" i],
-  [aria-label*="episodio" i],
-  [aria-label*="podcast" i],
-  [aria-label*="audiolibro" i]
-) {
+ * videos en medio de la musica.
+ *
+ * Ojo con los comodines: `*="show"` se lleva por delante cualquier cosa que
+ * lleve "show" en el nombre ("shows", pero tambien "showcase", y en algunos
+ * botones "shadow"), y una tarjeta que contenga un enlace a un episodio
+ * desaparecia entera. Por eso aqui solo se nombran formas exactas: los
+ * contenedores de episodio y de audiolibro y los enlaces a `/episode/`,
+ * `/show/` y `/audiobook/`, que es lo que Spotify usa de verdad. */
+html.spgem.spgem-music [data-testid="episode"],
+html.spgem.spgem-music [data-testid^="episode-"],
+html.spgem.spgem-music [data-testid="audiobook"],
+html.spgem.spgem-music [data-testid^="audiobook-"],
+html.spgem.spgem-music [data-testid="podcast"],
+html.spgem.spgem-music [data-testid^="podcast-"],
+html.spgem.spgem-music [data-testid="show"],
+html.spgem.spgem-music [data-testid^="show-"],
+html.spgem.spgem-music a[href*="/episode/"],
+html.spgem.spgem-music a[href*="/audiobook/"] {
   display: none !important;
 }
 
-/* Las tarjetas cuyo enlace no lleva a musica: episodios, shows y audiolibros. */
-html.spgem.spgem-music :is([data-encore-id="card"], [data-testid*="card" i]):has(
-  a[href*="/episode/"],
+/* Una tarjeta que solo es un podcast o un audiolibro. El `:has` mira el enlace
+ * del propio titulo de la tarjeta (no cualquier enlace de dentro) y exige que
+ * NO haya ademas un enlace a un artista ni a una cancion, para no borrar una
+ * tarjeta de musica que mencione un episodio. */
+html.spgem.spgem-music :is([data-encore-id="card"], [data-testid="card"]):has(
   a[href*="/show/"],
   a[href*="/audiobook/"]
-) {
-  display: none !important;
-}
-
-/* Las filas de la biblioteca que son un podcast o un audiolibro. */
-html.spgem.spgem-music :is([data-spgem-area="library"], [data-spgem-part="library"]) :is(a, [role="button"]):has(
-  a[href*="/show/"],
-  a[href*="/audiobook/"]
-) {
+):not(:has(a[href*="/artist/"], a[href*="/track/"], a[href*="/album/"])) {
   display: none !important;
 }
 
 /* Los filtros de Inicio ("Todo", "Musica", "Podcasts", "Audiolibros") dejan de
- * tener sentido cuando solo queda musica: se ocultan. */
+ * tener sentido cuando solo queda musica: se ocultan. Se busca por la etiqueta
+ * exacta que usa Spotify, no por un comodin de nombre de prueba. */
 html.spgem.spgem-music [aria-label*="Filtros de Inicio" i],
-html.spgem.spgem-music [data-testid*="home-filters" i] {
+html.spgem.spgem-music [aria-label*="Home filters" i] {
   display: none !important;
 }
 
 /* --------------------------------------------------------- corazon -- */
 
 /* El corazon clasico: la comunidad lo pide desde que Spotify lo cambio por un
- * signo de suma. El clic sigue siendo el boton de Spotify; solo cambia el
- * dibujo del icono. Se usa una mascara para que tome el color del boton. */
+ * signo de suma.
+ *
+ * La mascara va sobre el SVG de dentro del boton, no sobre el boton: enmascarar
+ * el boton entero lo dejaba en blanco cuando no tenia fondo propio, y ademas
+ * tapaba el estado de "ya guardado". Asi solo cambia el dibujo del icono y el
+ * color lo sigue poniendo Spotify. */
 html.spgem.spgem-heart :is(
   [data-testid="add-button"],
   [aria-label*="Guardar en Tu Biblioteca" i],
   [aria-label*="Save to Your Library" i],
   [aria-label*="Anadir a Tus me gusta" i]
-) {
-  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 20.6 4.6 13.2a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9z'/></svg>") !important;
-  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 20.6 4.6 13.2a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9z'/></svg>") !important;
-  -webkit-mask-size: 20px 20px !important;
-  mask-size: 20px 20px !important;
+) svg {
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 20.6 4.5 13.1a4.9 4.9 0 0 1 7-6.9l.5.5.5-.5a4.9 4.9 0 0 1 7 6.9z'/></svg>") !important;
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 20.6 4.5 13.1a4.9 4.9 0 0 1 7-6.9l.5.5.5-.5a4.9 4.9 0 0 1 7 6.9z'/></svg>") !important;
+  -webkit-mask-size: contain !important;
+  mask-size: contain !important;
   -webkit-mask-position: center !important;
   mask-position: center !important;
   -webkit-mask-repeat: no-repeat !important;
   mask-repeat: no-repeat !important;
-  background: currentColor !important;
+  background-color: currentColor !important;
+}
+
+/* Y lo de dentro del SVG se oculta, para que no quede el dibujo viejo
+ * asomando por los bordes de la mascara. */
+html.spgem.spgem-heart :is(
+  [data-testid="add-button"],
+  [aria-label*="Guardar en Tu Biblioteca" i],
+  [aria-label*="Save to Your Library" i],
+  [aria-label*="Anadir a Tus me gusta" i]
+) svg * {
+  visibility: hidden !important;
 }
 
 /* ------------------------------------------------------- toque: el halo -- */

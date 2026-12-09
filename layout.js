@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.10.0';
+  const VERSION = '8.10.1';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -1829,18 +1829,21 @@
     const key = String(event.key || '').toLowerCase();
     const action = KEY_ACTIONS[key];
     if (!action) return;
-    /* La barra espaciadora desplaza la pagina: aqui manda la musica. */
-    event.preventDefault();
-    if (action === 'play') control('play');
-    else if (action === 'next') control('next');
-    else if (action === 'prev') control('prev');
-    else if (action === 'like') {
-      const button = likeButton();
-      if (button) button.click();
+    /* Primero se busca el boton y luego se decide. Antes se hacia
+     * `preventDefault` antes de saber si habia algo que pulsar: si Spotify no
+     * tenia ese boton, el atajo no hacia nada y ademas la barra espaciadora
+     * dejaba de desplazar la pagina. `control()` ya devuelve si pulso algo. */
+    let handled = false;
+    if (action === 'play' || action === 'next' || action === 'prev') {
+      handled = control(action);
     } else {
-      const button = extraControl(action);
-      if (button) button.click();
+      const button = action === 'like' ? likeButton() : extraControl(action);
+      if (button) {
+        button.click();
+        handled = true;
+      }
     }
+    if (handled) event.preventDefault();
   }
 
   function bindKeys() {

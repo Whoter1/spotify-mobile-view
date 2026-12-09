@@ -19,6 +19,9 @@
     player: $('player'),
     motion: $('motion'),
     gestures: $('gestures'),
+    music: $('music'),
+    heart: $('heart'),
+    keys: $('keys'),
     reset: $('reset'),
     version: $('version'),
   };
@@ -47,6 +50,9 @@
   const SWITCHES = [
     { key: 'player', button: nodes.player },
     { key: 'gestures', button: nodes.gestures },
+    { key: 'music', button: nodes.music },
+    { key: 'heart', button: nodes.heart },
+    { key: 'keys', button: nodes.keys },
     { key: 'motion', button: nodes.motion },
   ].filter((item) => item.button);
 

@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.9.2
+# Spotify Mobile View 8.10.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -84,6 +84,14 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   **Accesible** cambian varios valores de una vez. Tocar un ajuste suelto deja
   el preset en personalizado, para no engañar sobre lo que esta puesto.
   **Cristal PC** es el que saca mas partido a la vista de escritorio.
+- **Solo música**: oculta podcasts, audiolibros, vídeos y las tarjetas de
+  episodios, además de los filtros de Inicio que dejan de tener sentido. La
+  música que suena no se toca y no se pierde nada: se apaga cuando quieras.
+- **Corazón clásico**: cambia el dibujo del botón de guardar por el corazón de
+  antes. El clic sigue siendo el botón de Spotify.
+- **Atajos de teclado**: espacio o K reproducir y pausar, ← → anterior y
+  siguiente, L me gusta, S aleatorio, R repetir, Q cola, M silenciar. No se
+  disparan al escribir ni con Ctrl, Alt o Cmd.
 - El logo de la extension (`icon.svg`) es propio: dos capas de vidrio
   inclinadas y una onda de sonido. No usa ninguna marca de Spotify.
 
@@ -169,6 +177,8 @@ Sale el panel, agrupado en cuatro partes:
   del texto y legibilidad.
 - **Diseño**: capsula del reproductor, densidad, controles de la capsula y
   gestos.
+- **Solo música**: el interruptor de solo música y el corazón clásico.
+- **Atajos de teclado**: el interruptor de los atajos.
 - **Accesibilidad y rendimiento**: movimiento, y el boton **Restablecer todo**.
 
 Que hace cada ajuste, en corto:
@@ -184,6 +194,9 @@ Que hace cada ajuste, en corto:
 | Densidad | Compacta, normal o espaciada: margenes de la capsula |
 | Controles | Minimos deja solo reproducir y la rueda |
 | Gestos | Apagados, la capsula solo se toca: sin deslizar entre pestanas ni abrir el reproductor |
+| Solo música | Oculta podcasts, audiolibros, vídeos y tarjetas de episodios |
+| Corazón clásico | El botón de guardar vuelve a dibujarse como un corazón |
+| Atajos | Espacio/K, ←/→, L, S, R, Q, M; se apaga entero |
 | Movimiento | Apagado quita muelles, transiciones y el destello del toque |
 
 Los cambios se aplican al momento en la pestana de Spotify, sin recargarla, y
@@ -275,3 +288,8 @@ Con ese texto se corrige la vista sin adivinar nombres.
   saber si Spotify abrio la lista o acepto el clic. Donde Spotify ya tiene su
   propio `:active` se deja solo el suyo, para no verlo doble. Con teclado no hay
   punto de toque, asi que ahi solo va el hundimiento.
+- Solo música oculta lo que Spotify marca como podcast, audiolibro o vídeo. Si
+  Spotify deja de marcarlo (o lo cambia de nombre), esa pieza vuelve a salir: no
+  hay una lista de episodios que la extensión pueda consultar.
+- El corazón clásico cambia el dibujo, no el comportamiento: sigue siendo el
+  mismo botón de guardar de Spotify, con su estado real.

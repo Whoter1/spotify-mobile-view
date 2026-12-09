@@ -315,6 +315,20 @@
       toggle('Gestos en la capsula', () => value().gestures !== false, (next) => settings.set({ gestures: next }))
     );
 
+    body.appendChild(section('Solo música'));
+
+    body.appendChild(
+      toggle('Solo música', () => value().music === true, (next) => settings.set({ music: next }))
+    );
+
+    body.appendChild(
+      toggle('Corazón clásico', () => value().heart === true, (next) => settings.set({ heart: next }))
+    );
+
+    body.appendChild(section('Atajos de teclado'));
+
+    body.appendChild(toggle('Atajos', () => value().keys !== false, (next) => settings.set({ keys: next })));
+
     body.appendChild(section('Accesibilidad y rendimiento'));
 
     body.appendChild(toggle('Movimiento', () => value().motion !== false, (next) => settings.set({ motion: next })));

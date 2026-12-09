@@ -33,6 +33,11 @@
     /* Gestos en la capsula: deslizar a los lados cambia de pestana, arriba abre
      * el reproductor y abajo lo cierra. Apagados, todo se toca como antes. */
     gestures: true,
+    /* Las tres que pide la comunidad: sin podcasts ni audiolibros, el corazon
+     * clasico en vez del icono de "anadir", y atajos de teclado. */
+    music: false,
+    heart: false,
+    keys: true,
     preset: 'balanced',
   };
 
@@ -137,6 +142,9 @@
     if (typeof patch.motion === 'boolean') out.motion = patch.motion;
     if (typeof patch.player === 'boolean') out.player = patch.player;
     if (typeof patch.gestures === 'boolean') out.gestures = patch.gestures;
+    if (typeof patch.music === 'boolean') out.music = patch.music;
+    if (typeof patch.heart === 'boolean') out.heart = patch.heart;
+    if (typeof patch.keys === 'boolean') out.keys = patch.keys;
     if (patch.density === 'compact' || patch.density === 'normal' || patch.density === 'roomy') {
       out.density = patch.density;
     }

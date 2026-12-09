@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.9.2';
+  const VERSION = '8.10.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -41,6 +41,7 @@
     deskMarked: false,
     gesturesBound: false,
     pressBound: false,
+    keysBound: false,
   });
 
   /* ------------------------------------------------------------------ */
@@ -1260,6 +1261,8 @@
     HTML.classList.toggle('spgem-dense', settings.density === 'compact');
     HTML.classList.toggle('spgem-roomy', settings.density === 'roomy');
     HTML.classList.toggle('spgem-simple', settings.controls === 'simple');
+    HTML.classList.toggle('spgem-music', settings.music === true);
+    HTML.classList.toggle('spgem-heart', settings.heart === true);
     HTML.style.setProperty('--spgem-root', (16 * settings.textSize) / 100 + 'px');
     /* El texto secundario se aclara con la legibilidad: es el que cuesta leer
      * sobre el vidrio. */
@@ -1448,6 +1451,12 @@
       'Toque: ' + (pressAllowed() ? 'activo' : 'apagado') +
         ' | halo ' + (pressNode && pressNode.isConnected ? 'creado' : 'sin crear') +
         ' | hundido ' + (sinkNode ? sinkNode.tagName.toLowerCase() : 'no')
+    );
+    lines.push(
+      'Comunidad: solo musica ' + (settings.music ? 'si' : 'no') +
+        ' | corazon ' + (settings.heart ? 'si' : 'no') +
+        ' | atajos ' + (settings.keys === false ? 'apagados' : 'encendidos') +
+        ' | gestos ' + (settings.gestures === false ? 'apagados' : 'encendidos')
     );
 
     const parts = Object.keys(app.parts).map((key) => {
@@ -1761,6 +1770,85 @@
     document.addEventListener('pointercancel', sinkUp, { passive: true, capture: true });
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Atajos de teclado                                                   */
+  /* ------------------------------------------------------------------ */
+
+  /* Los atajos que pide la comunidad: los de cualquier reproductor de
+   * escritorio. Se pulsan los botones de Spotify, no se toca la musica. Nada
+   * de esto se dispara escribiendo en un campo ni con un modificador. */
+  const KEY_ACTIONS = {
+    ' ': 'play',
+    k: 'play',
+    arrowright: 'next',
+    arrowleft: 'prev',
+    l: 'like',
+    s: 'shuffle',
+    r: 'repeat',
+    q: 'queue',
+    m: 'mute',
+  };
+
+  /* El boton de "guardar" de la barra de Spotify: el mismo que el corazon. */
+  function likeButton() {
+    return (
+      document.querySelector('[data-testid="add-button"]') ||
+      Spgem.findButton(['guardar en tu biblioteca', 'save to your library', 'anadir a tus me gusta'])
+    );
+  }
+
+  function extraControl(name) {
+    const ids = { shuffle: 'control-button-shuffle', repeat: 'control-button-repeat', queue: 'control-button-queue', mute: 'volume-bar-toggle-mute-button' };
+    const names = {
+      shuffle: ['aleatorio', 'shuffle', 'activar modo aleatorio', 'enable shuffle'],
+      repeat: ['repeticion', 'repeat', 'activar repeticion'],
+      queue: ['cola', 'queue', 'fila de reproduccion'],
+    };
+    const byId = ids[name] ? document.querySelector('[data-testid="' + ids[name] + '"]') : null;
+    if (byId && !Spgem.isOwn(byId)) return byId;
+    if (name === 'mute') {
+      const node = document.querySelector('[data-testid="volume-bar-toggle-mute-button"]');
+      if (node && !Spgem.isOwn(node)) return node;
+      return Spgem.findButton(['silenciar', 'mute', 'quitar silencio', 'unmute']);
+    }
+    return names[name] ? Spgem.findButton(names[name], playerScope()) : null;
+  }
+
+  function isTyping(node) {
+    if (!node) return false;
+    const tag = node.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return !!(node.isContentEditable || (node.closest && node.closest('[contenteditable="true"]')));
+  }
+
+  function onKey(event) {
+    if (!isEnabled() || Spgem.settings.value.keys === false) return;
+    /* Con Ctrl, Alt o Meta el atajo puede ser del navegador o de Spotify. */
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (isTyping(event.target)) return;
+    const key = String(event.key || '').toLowerCase();
+    const action = KEY_ACTIONS[key];
+    if (!action) return;
+    /* La barra espaciadora desplaza la pagina: aqui manda la musica. */
+    event.preventDefault();
+    if (action === 'play') control('play');
+    else if (action === 'next') control('next');
+    else if (action === 'prev') control('prev');
+    else if (action === 'like') {
+      const button = likeButton();
+      if (button) button.click();
+    } else {
+      const button = extraControl(action);
+      if (button) button.click();
+    }
+  }
+
+  function bindKeys() {
+    if (app.keysBound) return;
+    app.keysBound = true;
+    document.addEventListener('keydown', onKey, true);
+  }
+
   async function init() {
     if (app.ready) return;
     const styled = await injectStyle();
@@ -1789,6 +1877,7 @@
     buildPill();
     bindGestures();
     bindPress();
+    bindKeys();
     Spgem.settings.subscribe(applySettings);
     applySettings();
     app.ready = true;

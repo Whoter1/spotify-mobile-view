@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.11.0
+/* Spotify Mobile View 8.11.1
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -1902,15 +1902,83 @@ html.spgem.spgem-desktop.spgem-still :is([role="menu"], [role="dialog"]) {
 }
 
 
-/* AMOLED: superficies grandes negras; se conservan las portadas y controles. */
-html.spgem.spgem-amoled:not(.spgem-classic),
-html.spgem.spgem-amoled:not(.spgem-classic) body,
-html.spgem.spgem-amoled:not(.spgem-classic) [data-spgem-desk],
-html.spgem.spgem-amoled:not(.spgem-classic) [data-spgem-area="main"],
-html.spgem.spgem-amoled:not(.spgem-classic) [data-spgem-area="library"],
-html.spgem.spgem-amoled:not(.spgem-classic) [data-spgem-area="right"],
-html.spgem.spgem-amoled:not(.spgem-classic) [data-testid="main-view"],
-html.spgem.spgem-amoled:not(.spgem-classic) [data-testid="main-view-container"] {
-  background: #000 !important;
-  color: #fff;
+/* AMOLED: el negro va en el lienzo. Las portadas, los estados de las filas
+ * y el verde de Spotify conservan su color; el vidrio se queda en los controles. */
+html.spgem.spgem-amoled:not(.spgem-classic) {
+  color-scheme: dark;
+  --spgem-amoled-base: #000;
+  --spgem-amoled-glass: rgba(0, 0, 0, .94);
+  background: var(--spgem-amoled-base) !important;
 }
+
+html.spgem.spgem-amoled:not(.spgem-classic) :is(
+  body, [data-spgem-root],
+  [data-spgem-area="main"], [data-spgem-area="banner"],
+  [data-spgem-area="library"], [data-spgem-area="right"],
+  [data-spgem-part="library"], [data-spgem-part="right"],
+  [data-spgem-desk]:not([data-spgem-desk="player"]),
+  #main-view, [data-testid="main-view"], [data-testid="main-view-container"],
+  .main-view-container, .main-view-container__scroll-node-child
+) {
+  background: var(--spgem-amoled-base) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Spotify pinta el color debajo del título y detrás de las primeras filas en
+ * capas distintas. Quitamos esas capas sin retocar la imagen de portada. */
+html.spgem.spgem-amoled:not(.spgem-classic) :is(
+  [data-testid="overscroll-background"],
+  .before-scroll-node > :has(> [data-testid="background-image"]),
+  .main-entityHeader-backgroundColor, .main-entityHeader-overlay,
+  .x-441-entityHeader-overlay, .main-actionBarBackground-background
+) {
+  visibility: hidden !important;
+}
+
+html.spgem.spgem-amoled:not(.spgem-classic) :is(
+  [data-testid="entity-header"],
+  [data-testid="playlist-page"], [data-testid="album-page"],
+  [data-testid="playlist-toolbar"], [data-testid="playlist-tracklist"],
+  [data-testid="action-bar-row"],
+  .main-view-container [data-testid="entity-header"] + div:has([data-testid="action-bar-row"]),
+  .main-trackList-trackListHeaderStuck,
+  [data-testid="topbar"] [data-testid="topbar-background"],
+  .main-topBar-background, .main-topBar-overlay
+) {
+  --background-base: #000 !important;
+  --background-base-70: rgba(0, 0, 0, .7) !important;
+  background: var(--spgem-amoled-base) !important;
+}
+
+/* La banda bajo la cabecera puede no tener testid. El tinte de Spotify se
+ * reconoce en la capa vacía, nunca en una tarjeta ni en un botón. */
+html.spgem.spgem-amoled:not(.spgem-classic)
+  :where([data-testid="playlist-page"], [data-testid="album-page"], .main-view-container)
+  div[style*="--background-base-70:"]:empty {
+  background: transparent !important;
+}
+
+html.spgem.spgem-amoled:not(.spgem-classic) :is(
+  #spgem-pill, #spgem-gear, .spgem-sheet-card, [data-spgem-desk="player"]
+) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .055), transparent 24%),
+    var(--spgem-amoled-glass) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22),
+    inset 0 0 0 1px rgba(255, 255, 255, .11) !important;
+}
+
+html.spgem.spgem-amoled:not(.spgem-classic) #spgem-pill::before {
+  opacity: .22;
+}
+
+html.spgem.spgem-amoled.spgem-solid:not(.spgem-classic) {
+  --spgem-amoled-glass: #000;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.spgem.spgem-amoled:not(.spgem-classic) {
+    --spgem-amoled-glass: #000;
+  }
+}
+

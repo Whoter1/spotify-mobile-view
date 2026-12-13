@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.11.0
+# Spotify Mobile View 8.11.1
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -114,7 +114,9 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   antes. El clic sigue siendo el botón de Spotify.
 - **Atajos de teclado**: combinaciones Alt + Mayús configurables desde la rueda
   de ajustes; las flechas y los atajos normales quedan libres para Spotify.
-- **AMOLED**: fondo negro puro opcional en las vistas móvil y escritorio.
+- **AMOLED**: elimina el degradado detrás de la cabecera y la lista de canciones
+  para dejar un fondo negro puro en móvil y escritorio. Las portadas mantienen
+  su color y el reproductor conserva un reflejo de cristal más tenue.
 - **Temporizador**: pausa tras 15, 30 o 60 minutos o cerca del final de la
   canción actual. Si cambias de canción, se cancela ese último modo. Mantén
   Spotify abierto y la extensión activada; al suspender la pestaña el navegador

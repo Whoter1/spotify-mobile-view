@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.10.2
+# Spotify Mobile View 8.11.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -18,27 +18,31 @@ corresponde a cada aparato:
 Las dos se pueden tener instaladas a la vez: llevan nombre distinto y cada una
 guarda sus propios ajustes.
 
+### Descargas
+
+El repositorio es público. Cada edición tiene su propio ZIP y su propia release.
+
+| Publicacion | ZIP | Enlace directo | Pagina de la release |
+| --- | --- | --- | --- |
+| Celular | `spotify-mobile-view.zip` | `releases/download/latest/spotify-mobile-view.zip` | `releases/tag/latest` |
+| PC | `spotify-glass-pc.zip` | `releases/download/pc/spotify-glass-pc.zip` | `releases/tag/pc` |
+
+Los enlaces completos, que son los de la tabla:
+
 - Celular: https://github.com/Whoter1/spotify-mobile-view/releases/download/latest/spotify-mobile-view.zip
 - PC: https://github.com/Whoter1/spotify-mobile-view/releases/download/pc/spotify-glass-pc.zip
 
-### El repositorio es privado
-
-Los dos enlaces **solo funcionan con la sesion de GitHub iniciada** en el
-navegador. Sin sesion, GitHub no dice "inicia sesion": devuelve **404 Not Found**,
-igual que si la pagina no existiera, para no revelar que el repositorio existe.
-Si el enlace "no carga", casi siempre es eso.
-
-Como descargarlo:
-
-1. En Orion (o en cualquier navegador), abre https://github.com e inicia sesion
-   con la cuenta duena del repositorio.
-2. Vuelve a abrir el enlace del ZIP. Ya descarga.
-
-Si aun asi no baja, entra por la pagina de la release, que pide la sesion de
-forma visible y tiene el archivo a la vista:
+Paginas de las releases:
 
 - Celular: https://github.com/Whoter1/spotify-mobile-view/releases/tag/latest
 - PC: https://github.com/Whoter1/spotify-mobile-view/releases/tag/pc
+
+Como descargarlo, para las dos igual:
+
+1. Abre el enlace del ZIP de la publicacion que quieras.
+2. Guarda el ZIP y anadelo en Orion (menu **•••** → **Extensiones** → **+**).
+
+Si el enlace directo falla, entra por la pagina de la release correspondiente.
 
 Los dos enlaces llevan la etiqueta en medio (`download/latest`, `download/pc`).
 No uses `releases/latest/…`: esa direccion es "el release mas nuevo por
@@ -108,9 +112,22 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   música que suena no se toca y no se pierde nada: se apaga cuando quieras.
 - **Corazón clásico**: cambia el dibujo del botón de guardar por el corazón de
   antes. El clic sigue siendo el botón de Spotify.
-- **Atajos de teclado**: espacio o K reproducir y pausar, ← → anterior y
-  siguiente, L me gusta, S aleatorio, R repetir, Q cola, M silenciar. No se
-  disparan al escribir ni con Ctrl, Alt o Cmd.
+- **Atajos de teclado**: combinaciones Alt + Mayús configurables desde la rueda
+  de ajustes; las flechas y los atajos normales quedan libres para Spotify.
+- **AMOLED**: fondo negro puro opcional en las vistas móvil y escritorio.
+- **Temporizador**: pausa tras 15, 30 o 60 minutos o cerca del final de la
+  canción actual. Si cambias de canción, se cancela ese último modo. Mantén
+  Spotify abierto y la extensión activada; al suspender la pestaña el navegador
+  puede retrasar o impedir la pausa. El final de la cola no se puede detectar
+  con seguridad a partir de las filas visibles, por lo que no se ofrece.
+- **Cola**: muestra una estimación mínima de las canciones visibles cuando
+  Spotify permite leer su duración; no incluye canciones aún no cargadas.
+- **Snooze local**: silencia la canción o el artista actual durante 24 horas y
+  permite deshacerlo desde ajustes. Se solicita el salto en la pestaña activa.
+- **Accesos fijados**: guarda enlaces a playlists y artistas desde su página.
+- **Mini Wrapped local**: cuenta canciones y artistas después de 30 segundos observados de
+  reproducción en la pestaña; no recupera el historial anterior ni cuenta álbumes.
+  Estos datos se guardan localmente y no se sincronizan con Spotify.
 - El logo de la extension (`icon.svg`) es propio: dos capas de vidrio
   inclinadas y una onda de sonido. No usa ninguna marca de Spotify.
 

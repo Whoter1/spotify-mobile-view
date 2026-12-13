@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.10.2';
+  const VERSION = '8.11.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -1263,6 +1263,7 @@
     HTML.classList.toggle('spgem-simple', settings.controls === 'simple');
     HTML.classList.toggle('spgem-music', settings.music === true);
     HTML.classList.toggle('spgem-heart', settings.heart === true);
+    HTML.classList.toggle('spgem-amoled', on && (mobile || desk) && settings.amoled === true);
     HTML.style.setProperty('--spgem-root', (16 * settings.textSize) / 100 + 'px');
     /* El texto secundario se aclara con la legibilidad: es el que cuesta leer
      * sobre el vidrio. */
@@ -1355,6 +1356,9 @@
        * portada al dia: es lo unico que la extension usa del reproductor aqui. */
       readPlayer();
       paintTrack();
+      if (Spgem.ui) { Spgem.ui.checkSleep(); Spgem.ui.checkLocalFeatures(); }
+      const settingsSheet = document.getElementById('spgem-sheet-settings');
+      if (settingsSheet && settingsSheet.style.display === 'flex' && Spgem.ui) Spgem.ui.paintExtras();
       return;
     }
     if (!app.root || !app.root.isConnected) {
@@ -1369,10 +1373,13 @@
     pruneTopBar();
     readPlayer();
     paintTrack();
+    if (Spgem.ui) { Spgem.ui.checkSleep(); Spgem.ui.checkLocalFeatures(); }
     /* Sin observador de tamano, la medida vuelve al latido pero espaciada. */
     if (!sizes && Spgem.stats.tick % 4 === 0) updateHeights();
     const sheet = document.getElementById('spgem-sheet-player');
     if (sheet && sheet.style.display === 'flex' && Spgem.ui) Spgem.ui.paintPlayer();
+    const settingsSheet = document.getElementById('spgem-sheet-settings');
+    if (settingsSheet && settingsSheet.style.display === 'flex' && Spgem.ui) Spgem.ui.paintExtras();
   }
 
   function report() {
@@ -1774,20 +1781,8 @@
   /* Atajos de teclado                                                   */
   /* ------------------------------------------------------------------ */
 
-  /* Los atajos que pide la comunidad: los de cualquier reproductor de
-   * escritorio. Se pulsan los botones de Spotify, no se toca la musica. Nada
-   * de esto se dispara escribiendo en un campo ni con un modificador. */
-  const KEY_ACTIONS = {
-    ' ': 'play',
-    k: 'play',
-    arrowright: 'next',
-    arrowleft: 'prev',
-    l: 'like',
-    s: 'shuffle',
-    r: 'repeat',
-    q: 'queue',
-    m: 'mute',
-  };
+  /* Las combinaciones reservan Alt+Mayus y dejan intactos los atajos simples
+   * de Spotify, incluidos espacio y flechas. */
 
   /* El boton de "guardar" de la barra de Spotify: el mismo que el corazon. */
   function likeButton() {
@@ -1814,6 +1809,19 @@
     return names[name] ? Spgem.findButton(names[name], playerScope()) : null;
   }
 
+  function openQueue() {
+    const button = extraControl('queue');
+    if (!button) return false;
+    const pressed = button.getAttribute('aria-pressed') === 'true';
+    if (!pressed) button.click();
+    if (isMobileView()) {
+      if (!livePart('right')) refresh();
+      HTML.setAttribute('data-spgem-right', 'open');
+      HTML.removeAttribute('data-spgem-library');
+    }
+    return true;
+  }
+
   function isTyping(node) {
     if (!node) return false;
     const tag = node.tagName;
@@ -1823,11 +1831,10 @@
 
   function onKey(event) {
     if (!isEnabled() || Spgem.settings.value.keys === false) return;
-    /* Con Ctrl, Alt o Meta el atajo puede ser del navegador o de Spotify. */
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.defaultPrevented || event.repeat || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return;
     if (isTyping(event.target)) return;
-    const key = String(event.key || '').toLowerCase();
-    const action = KEY_ACTIONS[key];
+    const key = /^Key[A-Z]$/.test(event.code) ? event.code.slice(3).toLowerCase() : /^Digit[0-9]$/.test(event.code) ? event.code.slice(5) : String(event.key || '').toLowerCase();
+    const action = Object.keys(Spgem.settings.value.keymap).find((name) => Spgem.settings.value.keymap[name] === key);
     if (!action) return;
     /* Primero se busca el boton y luego se decide. Antes se hacia
      * `preventDefault` antes de saber si habia algo que pulsar: si Spotify no
@@ -1897,6 +1904,7 @@
     control,
     seek,
     toggleRight,
+    openQueue,
     toggleLibrary,
     closeDrawers,
     isReady: () => app.ready,

@@ -22,6 +22,7 @@
     music: $('music'),
     heart: $('heart'),
     keys: $('keys'),
+    amoled: $('amoled'),
     reset: $('reset'),
     version: $('version'),
   };
@@ -53,6 +54,7 @@
     { key: 'music', button: nodes.music },
     { key: 'heart', button: nodes.heart },
     { key: 'keys', button: nodes.keys },
+    { key: 'amoled', button: nodes.amoled },
     { key: 'motion', button: nodes.motion },
   ].filter((item) => item.button);
 
@@ -206,7 +208,7 @@
     setSwitch(nodes.power, on);
     segment(nodes.preset, settings.preset);
     for (const item of GROUPS) segment(item.group, settings[item.key]);
-    for (const item of SWITCHES) setSwitch(item.button, settings[item.key] !== false);
+    for (const item of SWITCHES) setSwitch(item.button, item.key === 'amoled' || item.key === 'music' || item.key === 'heart' ? settings[item.key] === true : settings[item.key] !== false);
     for (const item of SLIDERS) {
       if (item.input.value !== String(settings[item.key])) item.input.value = String(settings[item.key]);
       if (item.value) item.value.textContent = settings[item.key] + '%';

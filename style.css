@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.10.2
+/* Spotify Mobile View 8.11.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -1899,4 +1899,18 @@ html.spgem.spgem-desktop.spgem-still :is([role="menu"], [role="dialog"]) {
     height: calc(44px + env(safe-area-inset-top, 0px)) !important;
     min-height: calc(44px + env(safe-area-inset-top, 0px)) !important;
   }
+}
+
+
+/* AMOLED: superficies grandes negras; se conservan las portadas y controles. */
+html.spgem.spgem-amoled:not(.spgem-classic),
+html.spgem.spgem-amoled:not(.spgem-classic) body,
+html.spgem.spgem-amoled:not(.spgem-classic) [data-spgem-desk],
+html.spgem.spgem-amoled:not(.spgem-classic) [data-spgem-area="main"],
+html.spgem.spgem-amoled:not(.spgem-classic) [data-spgem-area="library"],
+html.spgem.spgem-amoled:not(.spgem-classic) [data-spgem-area="right"],
+html.spgem.spgem-amoled:not(.spgem-classic) [data-testid="main-view"],
+html.spgem.spgem-amoled:not(.spgem-classic) [data-testid="main-view-container"] {
+  background: #000 !important;
+  color: #fff;
 }

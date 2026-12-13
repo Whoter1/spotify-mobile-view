@@ -184,17 +184,9 @@ jobs:
             echo "$1: $2 ($tam bytes)"
           done
 
-      # El repositorio es privado a proposito, asi que sus enlaces NO se pueden
-      # bajar sin sesion de GitHub: contestan 404, igual que si no existieran.
-      # Aqui se deja registrado en el flujo, para que nadie lo confunda con una
-      # publicacion rota.
-      - name: Recordar que los enlaces piden sesion
+      # Registrar la respuesta pública; GitHub puede redirigir al archivo.
+      - name: Comprobar enlace público
         run: |
-          codigo=$(curl -s -o /dev/null -w "%{http_code}" \
+          codigo=$(curl -s -L -o /dev/null -w "%{http_code}" \
             https://github.com/Whoter1/spotify-mobile-view/releases/download/latest/spotify-mobile-view.zip)
-          echo "Sin sesion, el enlace del ZIP contesta: $codigo"
-          if [ "$codigo" = "200" ]; then
-            echo "AVISO: el repositorio ya es publico; actualiza el README, que dice que es privado."
-          else
-            echo "Es lo esperado con un repositorio privado: hay que iniciar sesion en GitHub para bajar el ZIP."
-          fi
+          echo "Sin sesión, el enlace del ZIP contesta: $codigo"

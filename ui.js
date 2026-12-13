@@ -10,6 +10,232 @@
   const ui = (Spgem.ui = {});
   const nodes = {};
 
+  /* Datos locales separados por publicacion. No se envian a Spotify. */
+  const localKey = 'spgem:extras:' + Spgem.settings.defaults.mode + ':v1';
+  const emptyExtras = () => ({ pins: [], snoozes: [], stats: {} });
+  let extras;
+  try {
+    const saved = JSON.parse(localStorage.getItem(localKey) || 'null');
+    extras = saved && Array.isArray(saved.pins) && Array.isArray(saved.snoozes) && saved.stats && typeof saved.stats === 'object' ? saved : emptyExtras();
+  } catch (error) { extras = emptyExtras(); }
+  function saveExtras() {
+    try { localStorage.setItem(localKey, JSON.stringify(extras)); return true; }
+    catch (error) { return false; }
+  }
+  let lastTrack = '';
+  let lastPosition = null;
+  let listened = 0;
+  let counted = false;
+  let lastSkipped = '';
+  let lastSkipAt = 0;
+  let extraMessage = '';
+
+  function currentTrack() { return (Spgem.app && Spgem.app.track) || {}; }
+  function snoozeCurrent(kind) {
+    const track = currentTrack();
+    const name = kind === 'artist' ? track.artist : track.title;
+    const key = kind === 'artist' ? Spgem.norm(track.artist) : trackKey(track);
+    if (!name || !key) { extraMessage = 'No se pudo identificar la canción o el artista.'; paintExtras(); return; }
+    extras.snoozes = extras.snoozes.filter((item) => item.kind !== kind || item.key !== key);
+    extras.snoozes.push({ kind, key, name, until: Date.now() + 86400000 });
+    const saved = saveExtras();
+    extraMessage = (saved ? 'Silenciado por 24 horas: ' : 'Solo en esta sesión: ') + name + '. Usa Deshacer para quitarlo.';
+    lastSkipped = '';
+    checkLocalFeatures();
+    paintExtras();
+  }
+
+  function checkLocalFeatures() {
+    if (!Spgem.settings.value.enabled) return;
+    const track = currentTrack();
+    const key = trackKey(track);
+    if (!key || !track.playing) { lastPosition = null; return; }
+    if (key !== lastTrack) { lastTrack = key; lastPosition = null; listened = 0; counted = false; lastSkipped = ''; }
+    const now = Date.now();
+    const blocked = extras.snoozes.some((item) => item.until > now && (item.kind === 'track' ? item.key === key : item.kind === 'artist' && item.key === Spgem.norm(track.artist)));
+    if (blocked) {
+      /* Un fallo de Spotify o una lista entera silenciada no dispara saltos sin fin. */
+      if (lastSkipped !== key && now - lastSkipAt >= 5000 && Spgem.layout && Spgem.layout.control('next')) {
+        lastSkipped = key;
+        lastSkipAt = now;
+      }
+      lastPosition = null;
+      return;
+    }
+    if (Number.isFinite(track.cur)) {
+      if (lastPosition !== null) {
+        const delta = track.cur - lastPosition;
+        if (delta > 0 && delta <= 3) listened += delta;
+        else if (delta < -10 && track.cur < 5) { listened = 0; counted = false; }
+      }
+      lastPosition = track.cur;
+    }
+    if (!counted && listened >= 30) {
+      counted = true;
+      const statKey = JSON.stringify([track.title, track.artist || '']);
+      const entry = extras.stats[statKey] || { title: track.title, artist: track.artist || '', count: 0 };
+      entry.count += 1;
+      extras.stats[statKey] = entry;
+      if (!saveExtras()) extraMessage = 'El almacenamiento no está disponible: las estadísticas duran esta sesión.';
+      paintExtras();
+    }
+  }
+
+  function pinCurrentPage() {
+    const path = location.pathname;
+    if (!/^\/(playlist|artist)\/[a-zA-Z0-9]+\/?$/.test(path)) {
+      extraMessage = 'Abre una playlist o un artista para fijarlo.';
+    } else {
+      const heading = document.querySelector('main h1, [data-testid="main-view"] h1, h1');
+      const name = heading && heading.textContent.trim() || (path.includes('/artist/') ? 'Artista' : 'Playlist');
+      extras.pins = extras.pins.filter((item) => item.path !== path);
+      extras.pins.push({ path, name: name.slice(0, 120) });
+      extraMessage = saveExtras() ? 'Acceso fijado.' : 'Acceso fijado solo durante esta sesión.';
+    }
+    paintLocalPanel();
+  }
+
+  function paintLocalPanel() {
+    if (!nodes.localPanel) return;
+    const panel = nodes.localPanel;
+    panel.textContent = '';
+    if (extraMessage) panel.appendChild(el('div', { class: 'spgem-note', text: extraMessage, 'aria-live': 'polite' }));
+    panel.appendChild(section('Snooze local · 24 horas'));
+    const snoozeButtons = el('div', { class: 'spgem-seg spgem-seg-wrap' });
+    for (const [kind, label] of [['track', 'Silenciar canción'], ['artist', 'Silenciar artista']]) {
+      const button = el('button', { type: 'button', class: 'spgem-seg-item', text: label });
+      button.addEventListener('click', () => { snoozeCurrent(kind); paintLocalPanel(); });
+      snoozeButtons.appendChild(button);
+    }
+    panel.appendChild(snoozeButtons);
+    const active = extras.snoozes.filter((item) => item.until > Date.now());
+    if (!active.length) panel.appendChild(el('div', { class: 'spgem-note', text: 'No hay canciones ni artistas silenciados.' }));
+    for (const item of active) {
+      const button = el('button', { type: 'button', class: 'spgem-btn', text: 'Deshacer: ' + item.name });
+      button.addEventListener('click', () => { extras.snoozes = extras.snoozes.filter((other) => other !== item); saveExtras(); extraMessage = 'Silencio eliminado.'; paintLocalPanel(); });
+      panel.appendChild(button);
+    }
+    panel.appendChild(section('Accesos fijados'));
+    const pin = el('button', { type: 'button', class: 'spgem-btn', text: 'Fijar playlist o artista abierto' });
+    pin.addEventListener('click', pinCurrentPage);
+    panel.appendChild(pin);
+    for (const item of extras.pins) {
+      if (!/^\/(playlist|artist)\/[a-zA-Z0-9]+\/?$/.test(item.path)) continue;
+      const row = el('div', { class: 'spgem-field spgem-field-row' });
+      const link = el('a', { href: item.path, text: item.name, style: 'color:inherit;overflow-wrap:anywhere;' });
+      const remove = el('button', { type: 'button', class: 'spgem-btn', text: 'Quitar', 'aria-label': 'Quitar ' + item.name });
+      remove.addEventListener('click', () => { extras.pins = extras.pins.filter((other) => other !== item); saveExtras(); paintLocalPanel(); });
+      row.appendChild(link); row.appendChild(remove); panel.appendChild(row);
+    }
+    panel.appendChild(section('Mini Wrapped local'));
+    panel.appendChild(el('div', { class: 'spgem-note', text: 'Cuenta una escucha tras 30 segundos reproducidos observados; solo en esta pestaña mientras la extensión está activa. No incluye historial anterior ni álbumes.' }));
+    const top = Object.values(extras.stats).filter((item) => item && typeof item.count === 'number').sort((a, b) => b.count - a.count).slice(0, 10);
+    if (!top.length) panel.appendChild(el('div', { class: 'spgem-note', text: 'Aún no hay escuchas registradas.' }));
+    for (const item of top) panel.appendChild(el('div', { class: 'spgem-note', text: item.title + (item.artist ? ' · ' + item.artist : '') + ' — ' + item.count }));
+    const artists = new Map();
+    for (const item of Object.values(extras.stats)) {
+      if (item && item.artist && typeof item.count === 'number') artists.set(item.artist, (artists.get(item.artist) || 0) + item.count);
+    }
+    if (artists.size) panel.appendChild(el('div', { class: 'spgem-note', text: 'Artistas más escuchados: ' + Array.from(artists.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, count]) => name + ' (' + count + ')').join(' · ') }));
+    const reset = el('button', { type: 'button', class: 'spgem-btn', text: 'Borrar estadísticas locales' });
+    reset.addEventListener('click', () => { extras.stats = {}; saveExtras(); extraMessage = 'Estadísticas borradas.'; paintLocalPanel(); });
+    panel.appendChild(reset);
+  }
+
+  /* El temporizador vive en esta pestaña; no sobrevive a una recarga. */
+  let sleepUntil = 0;
+  let sleepMode = '';
+  let sleepTrack = '';
+  let sleepMessage = 'Desactivado. Mantén Spotify abierto y la extensión encendida.';
+  let sleepInterval = 0;
+
+  function trackKey(track) {
+    return track && track.title ? track.title + '\n' + (track.artist || '') : '';
+  }
+
+  function stopSleep(message) {
+    sleepMode = '';
+    sleepUntil = 0;
+    sleepTrack = '';
+    window.clearInterval(sleepInterval);
+    sleepInterval = 0;
+    sleepMessage = message;
+  }
+
+  function setSleep(minutes) {
+    stopSleep('Temporizador cancelado.');
+    if (minutes) {
+      sleepMode = 'time';
+      sleepUntil = Date.now() + minutes * 60000;
+      sleepMessage = '';
+      sleepInterval = window.setInterval(checkSleep, 1000);
+    }
+  }
+
+  function sleepAtTrackEnd() {
+    const track = Spgem.app && Spgem.app.track;
+    const key = trackKey(track);
+    if (!Spgem.settings.value.enabled || !key || !Number.isFinite(track.dur) || track.dur <= 0 || !Number.isFinite(track.cur)) {
+      stopSleep('No se puede detectar la canción y su duración. Inicia la reproducción e inténtalo de nuevo.');
+      paintExtras();
+      return;
+    }
+    stopSleep('');
+    sleepMode = 'track';
+    sleepTrack = key;
+    sleepInterval = window.setInterval(checkSleep, 1000);
+    paintExtras();
+  }
+
+  function pauseForSleep() {
+    const button = Spgem.playButton();
+    const label = Spgem.norm(Spgem.labelOf(button));
+    if (!Spgem.settings.value.enabled) stopSleep('No se pausó: la extensión está apagada.');
+    else if (/pausa|pause/.test(label)) {
+      button.click();
+      stopSleep('Temporizador terminado: se solicitó pausar.');
+    } else if (/reproducir|play|reanudar|resume/.test(label)) stopSleep('Temporizador terminado; la reproducción ya estaba pausada.');
+    else stopSleep('No se pudo identificar el reproductor para pausarlo.');
+  }
+
+  function checkSleep() {
+    if (!sleepMode) return;
+    if (sleepMode === 'time' && Date.now() >= sleepUntil) pauseForSleep();
+    if (sleepMode === 'track') {
+      const track = Spgem.app && Spgem.app.track;
+      const key = trackKey(track);
+      if (!Spgem.settings.value.enabled) stopSleep('No se pausó: la extensión está apagada.');
+      else if (key && key !== sleepTrack) stopSleep('Temporizador cancelado: cambió la canción antes de detectar su final.');
+      else if (key && track.playing && Number.isFinite(track.cur) && Number.isFinite(track.dur) && track.dur > 0 && track.cur >= Math.max(0, track.dur - 1.5)) pauseForSleep();
+    }
+    paintExtras();
+  }
+
+  function queueSummary() {
+    const root = document.querySelector('[data-testid="queue-page"], [data-testid="queue-view"]');
+    if (!root || !root.getClientRects().length) return 'Abre la cola de Spotify para leer las canciones visibles.';
+    const rows = Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'));
+    if (!rows.length) return 'No se pueden leer canciones de la cola en esta vista.';
+    let seconds = 0;
+    let count = 0;
+    for (const row of rows) {
+      const cells = Array.from(row.querySelectorAll('[data-testid="tracklist-row-duration"], [role="gridcell"]'));
+      const text = cells.map((cell) => (cell.textContent || '').trim()).find((value) => /^\d{1,2}:\d{2}(?::\d{2})?$/.test(value));
+      if (!text) continue;
+      const parts = text.split(':').map(Number);
+      seconds += parts.reduce((total, part) => total * 60 + part, 0);
+      count += 1;
+    }
+    if (!count) return 'Spotify no muestra la duración de las canciones visibles.';
+    const finish = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return 'Al menos ' + formatTime(seconds) + ' en filas visibles · fin orientativo ' + finish + ' (' + count + ' de ' + rows.length + ' filas). No incluye tiempo no visible; la cola puede tener más canciones sin cargar.';
+  }
+
+  function paintExtras() {
+    if (nodes.timerStatus) nodes.timerStatus.textContent = sleepMode === 'time' ? 'Quedan ' + formatTime(Math.max(0, Math.ceil((sleepUntil - Date.now()) / 1000))) + '. Mantén Spotify abierto.' : sleepMode === 'track' ? 'Se pausará cerca del final de la canción actual. Si cambias de canción, se cancela.' : sleepMessage;
+    if (nodes.queueStatus) nodes.queueStatus.textContent = queueSummary();
+  }
+
   const SHEET_STYLE =
     'position:fixed;inset:0;z-index:2147483000;display:none;align-items:flex-end;' +
     'justify-content:center;padding:10px 10px calc(10px + env(safe-area-inset-bottom, 0px));';
@@ -53,7 +279,12 @@
     const wrap = document.getElementById(id);
     if (!wrap) return;
     wrap.style.display = 'none';
-    if (id === 'spgem-sheet-settings') nodes.report = null;
+    if (id === 'spgem-sheet-settings') {
+      nodes.report = null;
+      nodes.timerStatus = null;
+      nodes.queueStatus = null;
+      nodes.localPanel = null;
+    }
   }
 
   ui.closePlayer = () => close('spgem-sheet-player');
@@ -219,6 +450,7 @@
     );
 
     body.appendChild(section('Apariencia'));
+    body.appendChild(toggle('Modo AMOLED', () => value().amoled === true, (next) => settings.set({ amoled: next })));
 
     body.appendChild(
       field(
@@ -328,6 +560,54 @@
     body.appendChild(section('Atajos de teclado'));
 
     body.appendChild(toggle('Atajos', () => value().keys !== false, (next) => settings.set({ keys: next })));
+    body.appendChild(el('div', { class: 'spgem-note', text: 'Usa Alt + Mayús y la letra elegida. Las flechas y los atajos de Spotify no se cambian.' }));
+    const actions = { play: 'Reproducir / pausar', prev: 'Anterior', next: 'Siguiente', like: 'Guardar', shuffle: 'Aleatorio', repeat: 'Repetir', queue: 'Cola', mute: 'Silenciar' };
+    for (const [action, label] of Object.entries(actions)) {
+      const input = el('input', { type: 'text', maxlength: '1', value: value().keymap[action], 'aria-label': 'Tecla para ' + label, style: 'width:3em;text-align:center;background:#222;color:white;border:1px solid #777;border-radius:8px;padding:8px;' });
+      input.addEventListener('change', () => {
+        const key = input.value.toLowerCase();
+        if (!/^[a-z0-9]$/.test(key) || Object.entries(value().keymap).some(([name, assigned]) => name !== action && assigned === key)) {
+          input.value = value().keymap[action];
+          input.setCustomValidity('Usa una letra o número que no esté asignado.');
+          input.reportValidity();
+          return;
+        }
+        input.setCustomValidity('');
+        settings.set({ keymap: Object.assign({}, value().keymap, { [action]: key }) });
+        input.value = key;
+      });
+      input.addEventListener('input', () => input.setCustomValidity(''));
+      body.appendChild(field(label, input));
+    }
+
+    body.appendChild(section('Temporizador de sueño'));
+    const timerStatus = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
+    const timerButtons = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Temporizador de sueño' });
+    for (const minutes of [15, 30, 60, 0]) {
+      const button = el('button', { type: 'button', class: 'spgem-seg-item', text: minutes ? minutes + ' min' : 'Cancelar' });
+      button.addEventListener('click', () => { setSleep(minutes); paintExtras(); });
+      timerButtons.appendChild(button);
+    }
+    const endTrackButton = el('button', { type: 'button', class: 'spgem-seg-item', text: 'Al terminar la canción' });
+    endTrackButton.addEventListener('click', sleepAtTrackEnd);
+    timerButtons.appendChild(endTrackButton);
+    body.appendChild(timerButtons);
+    body.appendChild(timerStatus);
+    body.appendChild(el('div', { class: 'spgem-note', text: 'El final de la cola no está disponible: Spotify puede ocultar canciones sin cargar. La pestaña debe permanecer abierta.' }));
+    nodes.timerStatus = timerStatus;
+    body.appendChild(section('Cola visible'));
+    const queueStatus = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
+    nodes.queueStatus = queueStatus;
+    body.appendChild(queueStatus);
+    const queueButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Abrir cola de Spotify' });
+    queueButton.addEventListener('click', () => {
+      if (Spgem.layout && Spgem.layout.openQueue()) close('spgem-sheet-settings');
+    });
+    body.appendChild(queueButton);
+    nodes.localPanel = el('div');
+    body.appendChild(nodes.localPanel);
+    paintLocalPanel();
+    paintExtras();
 
     body.appendChild(section('Accesibilidad y rendimiento'));
 
@@ -432,6 +712,15 @@
     card.appendChild(bar);
     card.appendChild(times);
     card.appendChild(controls);
+    const snooze = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Snooze local' });
+    for (const [kind, label] of [['track', 'Saltar canción 24 h'], ['artist', 'Saltar artista 24 h']]) {
+      const button = el('button', { type: 'button', class: 'spgem-seg-item', text: label });
+      button.addEventListener('click', () => { snoozeCurrent(kind); status.textContent = extraMessage; });
+      snooze.appendChild(button);
+    }
+    const status = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
+    card.appendChild(snooze);
+    card.appendChild(status);
 
     if (Spgem.app && Spgem.app.parts && Spgem.app.parts.right) {
       const queue = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide' }, [
@@ -483,6 +772,9 @@
   };
 
   ui.paintPlayer = paintPlayer;
+  ui.paintExtras = paintExtras;
+  ui.checkSleep = checkSleep;
+  ui.checkLocalFeatures = checkLocalFeatures;
 
   function formatTime(value) {
     if (!Number.isFinite(value) || value < 0) return '0:00';

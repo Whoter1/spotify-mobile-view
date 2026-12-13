@@ -38,6 +38,8 @@
     music: false,
     heart: false,
     keys: true,
+    keymap: { play: 'p', prev: 'b', next: 'n', like: 'l', shuffle: 's', repeat: 'r', queue: 'q', mute: 'm' },
+    amoled: false,
     preset: 'balanced',
   };
 
@@ -145,6 +147,15 @@
     if (typeof patch.music === 'boolean') out.music = patch.music;
     if (typeof patch.heart === 'boolean') out.heart = patch.heart;
     if (typeof patch.keys === 'boolean') out.keys = patch.keys;
+    if (typeof patch.amoled === 'boolean') out.amoled = patch.amoled;
+    if (patch.keymap && typeof patch.keymap === 'object') {
+      const map = Object.assign({}, base.keymap || DEFAULTS.keymap);
+      for (const action of Object.keys(DEFAULTS.keymap)) {
+        const key = patch.keymap[action];
+        if (typeof key === 'string' && /^[a-z0-9]$/.test(key.toLowerCase())) map[action] = key.toLowerCase();
+      }
+      if (new Set(Object.values(map)).size === Object.keys(map).length) out.keymap = map;
+    }
     if (patch.density === 'compact' || patch.density === 'normal' || patch.density === 'roomy') {
       out.density = patch.density;
     }
@@ -166,7 +177,7 @@
        * en vez de decir "Equilibrado" sobre otra cosa. */
       if (!saved || (saved.preset !== 'custom' && PRESET_NAMES.indexOf(saved.preset) === -1)) {
         const same = Object.keys(DEFAULTS).every(
-          (key) => key === 'preset' || out[key] === DEFAULTS[key]
+          (key) => key === 'preset' || (key === 'keymap' ? JSON.stringify(out[key]) === JSON.stringify(DEFAULTS[key]) : out[key] === DEFAULTS[key])
         );
         out.preset = same ? 'balanced' : 'custom';
       }

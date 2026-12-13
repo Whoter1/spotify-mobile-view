@@ -71,6 +71,19 @@
     const identity = track.id ? 'id:' + track.id : key ? 'name:' + key : '';
     if (!key || !track.playing) { lastPosition = null; return; }
     const now = Date.now();
+    const repeatedStart =
+      identity === lastTrack &&
+      Number.isFinite(lastPosition) &&
+      Number.isFinite(track.cur) &&
+      Number.isFinite(track.dur) &&
+      track.dur > 0 &&
+      track.cur < 5 &&
+      lastPosition - track.cur > 10 &&
+      (lastPosition >= track.dur - 5 || skipPendingKey === identity);
+    if (repeatedStart) {
+      lastTrack = '';
+      skipPendingKey = '';
+    }
     if (identity !== lastTrack) {
       lastTrack = identity;
       lastPosition = null;

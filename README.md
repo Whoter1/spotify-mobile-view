@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.11.1
+# Spotify Mobile View 8.12.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -117,13 +117,24 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
 - **AMOLED**: elimina el degradado detrás de la cabecera y la lista de canciones
   para dejar un fondo negro puro en móvil y escritorio. Las portadas mantienen
   su color y el reproductor conserva un reflejo de cristal más tenue.
-- **Temporizador**: pausa tras 15, 30 o 60 minutos o cerca del final de la
-  canción actual. Si cambias de canción, se cancela ese último modo. Mantén
-  Spotify abierto y la extensión activada; al suspender la pestaña el navegador
-  puede retrasar o impedir la pausa. El final de la cola no se puede detectar
-  con seguridad a partir de las filas visibles, por lo que no se ofrece.
+- **Temporizador**: pausa tras 15, 30 o 60 minutos, cerca del final de la
+  canción actual o al final de la cola cuando Spotify expone un recuento completo
+  y verificable, y la última canción es inequívoca. El temporizador de cola
+  requiere dejarla abierta y se cancela si cambia o deja de estar visible. Si
+  cambias de canción durante el temporizador de canción, se cancela. Mantén
+  Spotify abierto y la extensión activada; al suspender la pestaña, el navegador
+  puede retrasar la pausa.
 - **Cola**: muestra una estimación mínima de las canciones visibles cuando
   Spotify permite leer su duración; no incluye canciones aún no cargadas.
+- **Explorador de canciones**: en playlists y **Tus me gusta**, busca por título
+  o artista y filtra por duración mínima y máxima. Cuenta y suma la duración de
+  los resultados cargados; al desplazarte por Spotify, se actualiza con las filas
+  que Spotify vaya cargando. No reordena ni oculta la lista original. Cada
+  resultado puede llevarse al siguiente puesto mediante el menú nativo de
+  Spotify; si Spotify solo ofrece añadir al final, la extensión lo indica.
+- **Anti-repetición local**: opcional; recuerda hasta 500 canciones observadas
+  desde que se activa y salta las que vuelvan a sonar. Para evitar bucles, limita
+  a tres los saltos consecutivos; no modifica la cola de Spotify.
 - **Snooze local**: silencia la canción o el artista actual durante 24 horas y
   permite deshacerlo desde ajustes. Se solicita el salto en la pestaña activa.
 - **Accesos fijados**: guarda enlaces a playlists y artistas desde su página.

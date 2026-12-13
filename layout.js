@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.11.1';
+  const VERSION = '8.12.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -32,7 +32,7 @@
     cssError: '',
     cssFailed: false,
     timer: 0,
-    track: { title: '', artist: '', cover: '', playing: false, pct: null, cur: null, dur: null },
+    track: { id: '', title: '', artist: '', cover: '', playing: false, pct: null, cur: null, dur: null, sampleAt: 0 },
     tintCover: '',
     tintRgb: '',
     tintCache: new Map(),
@@ -354,6 +354,14 @@
     );
     const title = titleNode ? (titleNode.textContent || '').trim() : '';
     const artist = artistNode ? (artistNode.textContent || '').trim() : '';
+    let id = '';
+    const trackLink = scope.querySelector('a[href*="/track/"]') || (titleNode && titleNode.href ? titleNode : null);
+    if (trackLink && trackLink.href) {
+      try {
+        const match = new URL(trackLink.href, window.location.href).pathname.match(/\/track\/([^/]+)/);
+        id = match ? match[1] : '';
+      } catch (error) { id = ''; }
+    }
     const playing = /pausa|pause/.test(Spgem.norm(Spgem.labelOf(Spgem.playButton())));
 
     let pct = null;
@@ -369,17 +377,321 @@
     if (
       title !== track.title ||
       artist !== track.artist ||
+      id !== track.id ||
       cover !== track.cover ||
       playing !== track.playing
     ) {
       track.title = title;
       track.artist = artist;
+      track.id = id;
       track.cover = cover;
       track.playing = playing;
     }
     track.pct = pct;
     track.cur = cur;
     track.dur = dur;
+    track.sampleAt = cur !== null && dur !== null ? performance.now() : 0;
+  }
+
+  let progressFrame = 0;
+
+  function progressPercent() {
+    const track = app.track;
+    if (Number.isFinite(track.cur) && Number.isFinite(track.dur) && track.dur > 0) {
+      const elapsed = track.playing && track.sampleAt
+        ? Math.min(2.4, Math.max(0, (performance.now() - track.sampleAt) / 1000))
+        : 0;
+      return Math.max(0, Math.min(100, ((track.cur + elapsed) / track.dur) * 100));
+    }
+    return Number.isFinite(track.pct) ? Math.max(0, Math.min(100, track.pct)) : 0;
+  }
+
+  function shouldAnimateProgress() {
+    if (!isMobileView() || !app.track.playing || !app.track.sampleAt) return false;
+    if (Spgem.settings.value.motion === false) return false;
+    return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function paintProgressFrame() {
+    const scale = progressPercent() / 100;
+    const value = 'scaleX(' + scale + ')';
+    if (app.refs.fill && app.refs.fill.style.transform !== value) app.refs.fill.style.transform = value;
+    const fullFill = document.getElementById('spgem-full-fill');
+    if (fullFill && fullFill.style.transform !== value) fullFill.style.transform = value;
+  }
+
+  function animateProgress() {
+    progressFrame = 0;
+    paintProgressFrame();
+    if (shouldAnimateProgress()) progressFrame = window.requestAnimationFrame(animateProgress);
+  }
+
+  function paintProgress() {
+    paintProgressFrame();
+    if (!shouldAnimateProgress()) {
+      if (progressFrame) window.cancelAnimationFrame(progressFrame);
+      progressFrame = 0;
+    } else if (!progressFrame) {
+      progressFrame = window.requestAnimationFrame(animateProgress);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Explorador local de canciones                                       */
+  /* ------------------------------------------------------------------ */
+
+  const explorer = { wrap: null, toggle: null, body: null, search: null, min: null, max: null, summary: null, results: null, actionStatus: null, rows: [], signature: '' };
+  const explorerRowIds = new WeakMap();
+  let explorerRowId = 0;
+
+  function explorerPage() {
+    const path = window.location.pathname.replace(/\/+$/, '');
+    return /^\/playlist\/[a-zA-Z0-9]+$/.test(path) || path === '/collection/tracks';
+  }
+
+  function mainScroller() {
+    if (!app.root) return null;
+    const area = app.root.querySelector(':scope > [data-spgem-area="main"]');
+    return area && area.firstElementChild;
+  }
+
+  function durationSeconds(text) {
+    const match = /(\d{1,3}:\d{2}(?::\d{2})?)/.exec(String(text || ''));
+    if (!match) return null;
+    const parts = match[1].split(':').map(Number);
+    if (parts[parts.length - 1] >= 60 || (parts.length === 3 && parts[1] >= 60)) return null;
+    return parts.reduce((total, part) => total * 60 + part, 0);
+  }
+
+  function rowTrackData(row) {
+    const titleLink = row.querySelector('a[href*="/track/"]');
+    const titleNode = titleLink || row.querySelector('[data-testid*="tracklist-row-title" i]');
+    const title = titleNode ? (titleNode.textContent || '').trim() : '';
+    const artists = Array.from(row.querySelectorAll('a[href*="/artist/"]'))
+      .map((node) => (node.textContent || '').trim())
+      .filter(Boolean);
+    const artistNode = row.querySelector('[data-testid*="tracklist-row-artist" i]');
+    const artist = artists.length ? Array.from(new Set(artists)).join(', ') : artistNode ? (artistNode.textContent || '').trim() : '';
+    let seconds = null;
+    for (const node of row.querySelectorAll(
+      '[data-testid*="duration" i], [aria-label*="duration" i], [aria-label*="duración" i]'
+    )) {
+      seconds = durationSeconds((node.getAttribute('aria-label') || '') + ' ' + (node.textContent || ''));
+      if (seconds !== null) break;
+    }
+    if (seconds === null) {
+      const cells = Array.from(row.querySelectorAll('[role="gridcell"]'));
+      for (let index = cells.length - 1; index >= 0; index -= 1) {
+        const value = (cells[index].textContent || '').trim();
+        if (!/^\d{1,3}:\d{2}(?::\d{2})?$/.test(value)) continue;
+        seconds = durationSeconds(value);
+        if (seconds !== null) break;
+      }
+    }
+    let id = '';
+    if (titleLink) {
+      try {
+        const match = new URL(titleLink.href, window.location.href).pathname.match(/\/track\/([^/]+)/);
+        id = match ? match[1] : '';
+      } catch (error) { id = ''; }
+    }
+    let token = explorerRowIds.get(row);
+    if (!token) { token = ++explorerRowId; explorerRowIds.set(row, token); }
+    return { row, id, token, title, artist, seconds, key: title + '\n' + artist };
+  }
+
+  function formatDuration(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return '—';
+    const total = Math.round(seconds);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const rest = total % 60;
+    const pad = (value) => String(value).padStart(2, '0');
+    return hours ? hours + ':' + pad(minutes) + ':' + pad(rest) : minutes + ':' + pad(rest);
+  }
+
+  function buildExplorer() {
+    if (explorer.wrap) return;
+    const title = el('span', { text: 'Explorar canciones' });
+    const count = el('span', { class: 'spgem-explorer-count', text: '0' });
+    const toggle = el('button', { type: 'button', class: 'spgem-explorer-toggle', 'aria-expanded': 'false' }, [
+      icon('search', 17), title, count,
+    ]);
+    const search = el('input', { type: 'search', class: 'spgem-explorer-search', placeholder: 'Título o artista', 'aria-label': 'Buscar canción o artista' });
+    const min = el('input', { type: 'number', class: 'spgem-explorer-duration', min: '0', step: '0.5', inputmode: 'decimal', placeholder: 'Sin mín.', 'aria-label': 'Duración mínima en minutos' });
+    const max = el('input', { type: 'number', class: 'spgem-explorer-duration', min: '0', step: '0.5', inputmode: 'decimal', placeholder: 'Sin máx.', 'aria-label': 'Duración máxima en minutos' });
+    const filters = el('div', { class: 'spgem-explorer-filters' }, [
+      el('label', { class: 'spgem-explorer-bound' }, [el('span', { text: 'Mín. min' }), min]),
+      el('label', { class: 'spgem-explorer-bound' }, [el('span', { text: 'Máx. min' }), max]),
+    ]);
+    const summary = el('div', { class: 'spgem-explorer-summary', 'aria-live': 'polite' });
+    const results = el('div', { class: 'spgem-explorer-results' });
+    const actionStatus = el('div', { class: 'spgem-explorer-status', 'aria-live': 'polite' });
+    const body = el('div', { class: 'spgem-explorer-body', hidden: true }, [search, filters, summary, results, actionStatus]);
+    const wrap = el('section', { id: 'spgem-explorer', class: 'spgem-explorer', 'aria-label': 'Explorador de canciones de la lista' }, [toggle, body]);
+
+    toggle.addEventListener('click', () => {
+      const open = body.hidden;
+      body.hidden = !open;
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      wrap.classList.toggle('is-open', open);
+    });
+    for (const input of [search, min, max]) input.addEventListener('input', refreshExplorerRows);
+
+    explorer.wrap = wrap;
+    explorer.toggle = toggle;
+    explorer.body = body;
+    explorer.search = search;
+    explorer.min = min;
+    explorer.max = max;
+    explorer.summary = summary;
+    explorer.results = results;
+    explorer.actionStatus = actionStatus;
+  }
+
+  function visibleMenuItem(kind) {
+    const candidates = Spgem.scan('[role="menuitem"]');
+    const menus = Spgem.scan('[role="menu"], [data-testid*="context-menu" i]');
+    for (const menu of menus) {
+      if (!Spgem.isOwn(menu)) candidates.push(...menu.querySelectorAll('[role="menuitem"], [role="button"], button'));
+    }
+    for (const node of new Set(candidates)) {
+      if (Spgem.isOwn(node) || !node.isConnected || !node.getClientRects().length) continue;
+      const menu = node.closest('[role="menu"], [data-testid*="context-menu" i]');
+      if (!menu && node.getAttribute('role') !== 'menuitem') continue;
+      const label = Spgem.norm(Spgem.labelOf(node) + ' ' + (node.textContent || ''));
+      if (kind === 'next' && /(reproducir a continuacion|play next|put next)/.test(label)) return node;
+      if (kind === 'queue' && /(anadir a la cola|add to queue)/.test(label)) return node;
+    }
+    return null;
+  }
+
+  async function playNextFromRow(item) {
+    if (!item || !item.row || !item.row.isConnected) return 'La canción ya no está cargada en la lista.';
+    const trigger = item.row.querySelector(
+      '[data-testid="more-button"], [data-testid*="context-menu-button" i], button[aria-label*="opciones" i], button[aria-label*="options" i]'
+    );
+    if (!trigger) return 'Spotify no expone el menú de opciones de esta canción.';
+    trigger.click();
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      const nextItem = visibleMenuItem('next');
+      if (nextItem) {
+        nextItem.click();
+        return 'Spotify aceptó «Reproducir a continuación» para ' + item.title + '.';
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 75));
+    }
+    const queueItem = visibleMenuItem('queue');
+    if (queueItem) {
+      queueItem.click();
+      return 'Spotify solo ofreció «Añadir a la cola»: ' + item.title + ' se añadió al final, no como siguiente.';
+    }
+    return 'Spotify no mostró «Reproducir a continuación» ni «Añadir a la cola».';
+  }
+
+  function selectExplorerRow(item) {
+    if (!item.row || !item.row.isConnected) {
+      explorer.actionStatus.textContent = 'La canción dejó de estar cargada; desplázate por la lista para volver a cargarla.';
+      return;
+    }
+    for (const row of app.parts.main.querySelectorAll('[data-spgem-explorer-highlight]')) row.removeAttribute('data-spgem-explorer-highlight');
+    item.row.setAttribute('data-spgem-explorer-highlight', '1');
+    const reduced = Spgem.settings.value.motion === false || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    item.row.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    window.setTimeout(() => item.row && item.row.removeAttribute('data-spgem-explorer-highlight'), 1800);
+  }
+
+  function refreshExplorerRows() {
+    if (!explorer.wrap) return;
+    const main = app.parts.main;
+    const rows = main && main.isConnected ? Array.from(main.querySelectorAll('[data-testid="tracklist-row"]')) : [];
+    const items = rows.map(rowTrackData).filter((item) => item.title);
+    explorer.rows = items;
+    const query = Spgem.norm(explorer.search.value);
+    const min = explorer.min.value === '' ? null : Number(explorer.min.value) * 60;
+    const max = explorer.max.value === '' ? null : Number(explorer.max.value) * 60;
+    const matches = items.filter((item) => {
+      if (query && Spgem.norm(item.title + ' ' + item.artist).indexOf(query) === -1) return false;
+      if ((min !== null || max !== null) && item.seconds === null) return false;
+      if (min !== null && Number.isFinite(min) && item.seconds < min) return false;
+      if (max !== null && Number.isFinite(max) && item.seconds > max) return false;
+      return true;
+    });
+    let seconds = 0;
+    let timed = 0;
+    for (const item of matches) if (item.seconds !== null) { seconds += item.seconds; timed += 1; }
+    const count = String(matches.length);
+    const countNode = explorer.toggle.querySelector('.spgem-explorer-count');
+    if (countNode.textContent !== count) countNode.textContent = count;
+    const summary = items.length
+      ? matches.length + ' de ' + items.length + ' cargadas · ' + formatDuration(seconds) + (timed < matches.length ? ' · duración de ' + timed + '/' + matches.length : '')
+      : 'Spotify aún no ha cargado canciones de esta lista.';
+    if (explorer.summary.textContent !== summary) explorer.summary.textContent = summary;
+
+    const signature = matches.map((item) => item.token + ':' + item.id + ':' + item.title + ':' + item.artist + ':' + item.seconds).join('|');
+    if (signature === explorer.signature) return;
+    explorer.signature = signature;
+    explorer.results.textContent = '';
+    if (!matches.length) {
+      explorer.results.appendChild(el('div', { class: 'spgem-explorer-empty', text: 'No hay canciones cargadas que coincidan.' }));
+      return;
+    }
+    const shown = matches.slice(0, 120);
+    if (matches.length > shown.length) {
+      explorer.results.appendChild(el('div', { class: 'spgem-explorer-empty', text: 'Mostrando las primeras ' + shown.length + ' de ' + matches.length + ' coincidencias; afina la búsqueda para reducir la lista.' }));
+    }
+    for (const item of shown) {
+      const open = el('button', { type: 'button', class: 'spgem-explorer-track', 'aria-label': 'Mostrar ' + item.title + (item.artist ? ' de ' + item.artist : '') }, [
+        el('span', { class: 'spgem-explorer-track-title', text: item.title }),
+        el('span', { class: 'spgem-explorer-track-meta', text: (item.artist || 'Artista desconocido') + ' · ' + formatDuration(item.seconds) }),
+      ]);
+      open.addEventListener('click', () => selectExplorerRow(item));
+      const next = el('button', { type: 'button', class: 'spgem-explorer-next', text: 'Siguiente', 'aria-label': 'Reproducir ' + item.title + ' a continuación' });
+      next.addEventListener('click', async () => {
+        explorer.actionStatus.textContent = 'Consultando las opciones nativas de Spotify…';
+        try { explorer.actionStatus.textContent = await playNextFromRow(item); }
+        catch (error) { explorer.actionStatus.textContent = 'No se pudo usar el menú de Spotify para esta canción.'; }
+      });
+      explorer.results.appendChild(el('div', { class: 'spgem-explorer-result' }, [open, next]));
+    }
+  }
+
+  function syncExplorer() {
+    if (!isMobileView() || !explorerPage()) {
+      if (explorer.wrap && explorer.wrap.parentElement) explorer.wrap.remove();
+      return;
+    }
+    buildExplorer();
+    const scroller = mainScroller();
+    if (!scroller) return;
+    if (explorer.wrap.parentElement !== scroller) scroller.insertBefore(explorer.wrap, scroller.firstChild);
+    refreshExplorerRows();
+  }
+
+  function queueEndInfo() {
+    const selector = '[data-testid="queue-page"], [data-testid="queue-view"]';
+    const root = document.querySelector(selector) || Spgem.scan(selector)[0];
+    if (!root || !root.isConnected) return { ok: false, message: 'Abre la cola de Spotify antes de activar este temporizador.' };
+    const rows = Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'));
+    if (!rows.length) return { ok: false, message: 'Spotify no muestra canciones para comprobar el final de la cola.' };
+    const rowCountNodes = [root, ...root.querySelectorAll('[aria-rowcount]')];
+    const totals = rowCountNodes.map((node) => Number(node.getAttribute('aria-rowcount'))).filter((value) => Number.isInteger(value) && value > 0);
+    if (!totals.includes(rows.length)) return { ok: false, message: 'No se puede confirmar el final: Spotify no expone la cola completa y su recuento total.' };
+    const items = rows.map(rowTrackData);
+    const last = items[items.length - 1];
+    if (!last.title || !last.id) return { ok: false, message: 'No se pudo identificar de forma inequívoca la última canción de la cola.' };
+    if (items.slice(0, -1).some((item) => item.id === last.id)) {
+      return { ok: false, message: 'La última canción aparece repetida en la cola y no se puede confirmar qué reproducción es la final.' };
+    }
+    if (!app.track.id) return { ok: false, message: 'Spotify no expone el identificador de la canción actual para confirmar el final.' };
+    return {
+      ok: true,
+      count: rows.length,
+      lastKey: last.key,
+      lastId: last.id,
+      signature: JSON.stringify(items.map((item) => [item.id, item.key])),
+      visible: !!root.getClientRects().length,
+    };
   }
 
   /* Tinte del cristal: el color sale del promedio de la portada. Si la imagen
@@ -490,16 +802,7 @@
       refs.play.appendChild(icon(track.playing ? 'pause' : 'play', 22));
     }
 
-    if (refs.fill) {
-      const pct = track.pct === null ? 0 : Math.max(0, Math.min(100, track.pct));
-      /* Escala en vez de ancho: no obliga a recalcular la pagina y la anima
-       * la tarjeta grafica. */
-      const scale = Math.round(pct * 100) / 10000;
-      if (refs.fillScale !== scale) {
-        refs.fillScale = scale;
-        refs.fill.style.transform = 'scaleX(' + scale + ')';
-      }
-    }
+    paintProgress();
   }
 
   /* Los botones de la barra de Spotify se buscan por su atributo de prueba;
@@ -1325,6 +1628,8 @@
     app.on = on;
     const needed = desk ? !app.deskMarked : !app.root;
     if (on && (changed || needed)) refresh();
+    syncExplorer();
+    paintProgress();
     measure();
     /* Si la pagina vuelve a medir mas que la ventana, algo de Spotify reimpuso
      * su ancho minimo: se suelta otra vez sin esperar a la siguiente vista. */
@@ -1356,6 +1661,7 @@
        * portada al dia: es lo unico que la extension usa del reproductor aqui. */
       readPlayer();
       paintTrack();
+      syncExplorer();
       if (Spgem.ui) { Spgem.ui.checkSleep(); Spgem.ui.checkLocalFeatures(); }
       const settingsSheet = document.getElementById('spgem-sheet-settings');
       if (settingsSheet && settingsSheet.style.display === 'flex' && Spgem.ui) Spgem.ui.paintExtras();
@@ -1373,6 +1679,7 @@
     pruneTopBar();
     readPlayer();
     paintTrack();
+    syncExplorer();
     if (Spgem.ui) { Spgem.ui.checkSleep(); Spgem.ui.checkLocalFeatures(); }
     /* Sin observador de tamano, la medida vuelve al latido pero espaciada. */
     if (!sizes && Spgem.stats.tick % 4 === 0) updateHeights();
@@ -1905,6 +2212,8 @@
     seek,
     toggleRight,
     openQueue,
+    queueEndInfo,
+    progressPercent,
     toggleLibrary,
     closeDrawers,
     isReady: () => app.ready,

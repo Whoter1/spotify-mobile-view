@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.11.1
+/* Spotify Mobile View 8.12.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -634,10 +634,197 @@ html.spgem #spgem-progress-fill {
   border-radius: 2px;
   background: linear-gradient(90deg, rgba(255, 255, 255, .82) 0%, #fff 70%, rgba(var(--spgem-tint), 1) 160%);
   box-shadow: 0 0 10px rgba(var(--spgem-tint), .8);
-  /* Escala en lugar de ancho: no obliga a recalcular la pagina. */
+  /* La posicion se interpola con requestAnimationFrame, sin saltos por segundo. */
   transform: scaleX(0);
   transform-origin: 0 50%;
-  transition: transform .34s cubic-bezier(.22, .9, .3, 1);
+  transition: none;
+}
+
+/* Explorador plegable para las canciones cargadas de una playlist o Tus me gusta. */
+html.spgem .spgem-explorer {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  box-sizing: border-box;
+  margin: 6px 10px 10px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 100% at 18% 0%, rgba(var(--spgem-tint), .22), transparent 66%),
+    var(--spgem-glass-hard);
+  color: var(--spgem-ink);
+  -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * .8)) saturate(1.7);
+  backdrop-filter: blur(calc(var(--spgem-blur) * .8)) saturate(1.7);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+html.spgem .spgem-explorer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: 650 13px/1.2 -apple-system, system-ui, sans-serif;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.spgem .spgem-explorer-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  color: var(--spgem-ink-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+html.spgem .spgem-explorer-body[hidden] {
+  display: none !important;
+}
+
+html.spgem .spgem-explorer-body {
+  padding: 0 10px 10px;
+}
+
+html.spgem .spgem-explorer-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px !important;
+  padding: 0 11px !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, .07) !important;
+  color: var(--spgem-ink) !important;
+  font: 15px/1.2 -apple-system, system-ui, sans-serif !important;
+}
+
+html.spgem .spgem-explorer-filters {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+html.spgem .spgem-explorer-bound {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--spgem-ink-soft);
+  font: 600 10px/1.2 -apple-system, system-ui, sans-serif;
+  text-transform: uppercase;
+}
+
+html.spgem .spgem-explorer-duration {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .07);
+  color: var(--spgem-ink);
+  font: 16px/1 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem [data-spgem-root] .spgem-explorer-toggle:focus-visible,
+html.spgem [data-spgem-root] .spgem-explorer-search:focus-visible,
+html.spgem [data-spgem-root] .spgem-explorer-duration:focus-visible,
+html.spgem [data-spgem-root] .spgem-explorer-track:focus-visible,
+html.spgem [data-spgem-root] .spgem-explorer-next:focus-visible {
+  outline: 2px solid rgba(var(--spgem-tint), .95) !important;
+  outline-offset: 2px;
+}
+
+html.spgem .spgem-explorer-summary,
+html.spgem .spgem-explorer-status,
+html.spgem .spgem-explorer-empty {
+  padding: 7px 2px 5px;
+  color: var(--spgem-ink-soft);
+  font: 11px/1.35 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-explorer-status {
+  color: var(--spgem-ink);
+}
+
+html.spgem .spgem-explorer-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 32vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.spgem .spgem-explorer-result {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .045);
+}
+
+html.spgem .spgem-explorer-track {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+html.spgem .spgem-explorer-track-title,
+html.spgem .spgem-explorer-track-meta {
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.spgem .spgem-explorer-track-title {
+  font: 600 12px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-explorer-track-meta {
+  color: var(--spgem-ink-soft);
+  font: 10px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-explorer-next {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .08);
+  color: var(--spgem-ink);
+  font: 600 10px/1 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem [data-testid="tracklist-row"][data-spgem-explorer-highlight] {
+  background: rgba(var(--spgem-tint), .24) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--spgem-tint), .7) !important;
 }
 
 /* Las pestanas: la lente de vidrio que se desliza bajo el icono activo. */

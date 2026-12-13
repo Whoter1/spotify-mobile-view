@@ -11,23 +11,42 @@
   const nodes = {};
 
   /* Datos locales separados por publicacion. No se envian a Spotify. */
-  const localKey = 'spgem:extras:' + Spgem.settings.defaults.mode + ':v1';
-  const emptyExtras = () => ({ pins: [], snoozes: [], stats: {} });
-  let extras;
+  const localKey = 'spgem:extras:' + Spgem.settings.defaults.mode + ':v2';
+  const legacyLocalKey = 'spgem:extras:' + Spgem.settings.defaults.mode + ':v1';
+  const emptyExtras = () => ({ pins: [], snoozes: [], stats: {}, antiRepeat: false, recentTracks: [] });
+  let extras = emptyExtras();
+  let migratingExtras = false;
   try {
-    const saved = JSON.parse(localStorage.getItem(localKey) || 'null');
-    extras = saved && Array.isArray(saved.pins) && Array.isArray(saved.snoozes) && saved.stats && typeof saved.stats === 'object' ? saved : emptyExtras();
+    let raw = localStorage.getItem(localKey);
+    if (!raw) {
+      raw = localStorage.getItem(legacyLocalKey);
+      migratingExtras = !!raw;
+    }
+    const saved = JSON.parse(raw || 'null');
+    if (saved && Array.isArray(saved.pins) && Array.isArray(saved.snoozes) && saved.stats && typeof saved.stats === 'object' && !Array.isArray(saved.stats)) {
+      extras = {
+        pins: saved.pins,
+        snoozes: saved.snoozes,
+        stats: saved.stats,
+        antiRepeat: saved.antiRepeat === true,
+        recentTracks: Array.isArray(saved.recentTracks) ? saved.recentTracks.filter((key) => typeof key === 'string').slice(-500) : [],
+      };
+    }
   } catch (error) { extras = emptyExtras(); }
   function saveExtras() {
     try { localStorage.setItem(localKey, JSON.stringify(extras)); return true; }
     catch (error) { return false; }
   }
+  if (migratingExtras) saveExtras();
   let lastTrack = '';
   let lastPosition = null;
   let listened = 0;
   let counted = false;
   let lastSkipped = '';
   let lastSkipAt = 0;
+  let repeatSkipCount = 0;
+  let skipPendingKey = '';
+  const MAX_REPEAT_SKIPS = 3;
   let extraMessage = '';
 
   function currentTrack() { return (Spgem.app && Spgem.app.track) || {}; }
@@ -49,9 +68,46 @@
     if (!Spgem.settings.value.enabled) return;
     const track = currentTrack();
     const key = trackKey(track);
+    const identity = track.id ? 'id:' + track.id : key ? 'name:' + key : '';
     if (!key || !track.playing) { lastPosition = null; return; }
-    if (key !== lastTrack) { lastTrack = key; lastPosition = null; listened = 0; counted = false; lastSkipped = ''; }
     const now = Date.now();
+    if (identity !== lastTrack) {
+      lastTrack = identity;
+      lastPosition = null;
+      listened = 0;
+      counted = false;
+      lastSkipped = '';
+      if (skipPendingKey && skipPendingKey !== identity) skipPendingKey = '';
+      if (extras.antiRepeat) {
+        if (extras.recentTracks.includes(identity)) {
+          if (repeatSkipCount >= MAX_REPEAT_SKIPS) {
+            extraMessage = 'Límite de seguridad: se deja sonar esta repetición tras ' + MAX_REPEAT_SKIPS + ' saltos seguidos.';
+            paintLocalPanel();
+            paintExtras();
+          } else if (Spgem.layout && Spgem.layout.control && Spgem.layout.control('next')) {
+            repeatSkipCount += 1;
+            lastSkipAt = now;
+            skipPendingKey = identity;
+            extraMessage = 'Repetición local saltada (' + repeatSkipCount + '/' + MAX_REPEAT_SKIPS + ').';
+            paintLocalPanel();
+            paintExtras();
+            return;
+          } else {
+            extraMessage = 'No se pudo solicitar el salto a Spotify.';
+            paintLocalPanel();
+            paintExtras();
+          }
+        } else {
+          repeatSkipCount = 0;
+          extras.recentTracks.push(identity);
+          if (extras.recentTracks.length > 500) extras.recentTracks.splice(0, extras.recentTracks.length - 500);
+          if (!saveExtras()) extraMessage = 'El almacenamiento no está disponible: el anti-repetición dura esta sesión.';
+        }
+      } else {
+        repeatSkipCount = 0;
+      }
+    }
+    if (skipPendingKey === identity) return;
     const blocked = extras.snoozes.some((item) => item.until > now && (item.kind === 'track' ? item.key === key : item.kind === 'artist' && item.key === Spgem.norm(track.artist)));
     if (blocked) {
       /* Un fallo de Spotify o una lista entera silenciada no dispara saltos sin fin. */
@@ -100,6 +156,18 @@
     const panel = nodes.localPanel;
     panel.textContent = '';
     if (extraMessage) panel.appendChild(el('div', { class: 'spgem-note', text: extraMessage, 'aria-live': 'polite' }));
+    panel.appendChild(section('Repeticiones locales'));
+    panel.appendChild(toggle('Evitar canciones ya escuchadas', () => extras.antiRepeat === true, (next) => {
+      extras.antiRepeat = next;
+      repeatSkipCount = 0;
+      skipPendingKey = '';
+      lastTrack = '';
+      extraMessage = next ? 'Anti-repetición activada; usa el historial local guardado en este navegador.' : 'Anti-repetición desactivada.';
+      saveExtras();
+      checkLocalFeatures();
+      paintLocalPanel();
+    }));
+    panel.appendChild(el('div', { class: 'spgem-note', text: 'Recuerda hasta 500 canciones observadas y salta repeticiones con un máximo de 3 saltos consecutivos. No cambia tu cola de Spotify.' }));
     panel.appendChild(section('Snooze local · 24 horas'));
     const snoozeButtons = el('div', { class: 'spgem-seg spgem-seg-wrap' });
     for (const [kind, label] of [['track', 'Silenciar canción'], ['artist', 'Silenciar artista']]) {
@@ -146,6 +214,10 @@
   let sleepUntil = 0;
   let sleepMode = '';
   let sleepTrack = '';
+  let sleepQueueKey = '';
+  let sleepQueueId = '';
+  let sleepQueueCount = 0;
+  let sleepQueueSignature = '';
   let sleepMessage = 'Desactivado. Mantén Spotify abierto y la extensión encendida.';
   let sleepInterval = 0;
 
@@ -157,6 +229,10 @@
     sleepMode = '';
     sleepUntil = 0;
     sleepTrack = '';
+    sleepQueueKey = '';
+    sleepQueueId = '';
+    sleepQueueCount = 0;
+    sleepQueueSignature = '';
     window.clearInterval(sleepInterval);
     sleepInterval = 0;
     sleepMessage = message;
@@ -187,14 +263,33 @@
     paintExtras();
   }
 
+  function sleepAtQueueEnd() {
+    const info = Spgem.layout && Spgem.layout.queueEndInfo ? Spgem.layout.queueEndInfo() : { ok: false, message: 'No se puede comprobar la cola en esta versión.' };
+    if (!Spgem.settings.value.enabled || !info.ok || !info.visible) {
+      stopSleep(!Spgem.settings.value.enabled ? 'No se puede activar: la extensión está apagada.' : info.message || 'Abre la cola de Spotify e inténtalo de nuevo.');
+      paintExtras();
+      return;
+    }
+    stopSleep('');
+    sleepMode = 'queue';
+    sleepQueueKey = info.lastKey;
+    sleepQueueId = info.lastId || '';
+    sleepQueueCount = info.count;
+    sleepQueueSignature = info.signature || '';
+    sleepInterval = window.setInterval(checkSleep, 1000);
+    paintExtras();
+  }
+
   function pauseForSleep() {
+    const mode = sleepMode;
     const button = Spgem.playButton();
     const label = Spgem.norm(Spgem.labelOf(button));
+    const reason = mode === 'queue' ? 'Final de la cola' : 'Temporizador terminado';
     if (!Spgem.settings.value.enabled) stopSleep('No se pausó: la extensión está apagada.');
     else if (/pausa|pause/.test(label)) {
       button.click();
-      stopSleep('Temporizador terminado: se solicitó pausar.');
-    } else if (/reproducir|play|reanudar|resume/.test(label)) stopSleep('Temporizador terminado; la reproducción ya estaba pausada.');
+      stopSleep(reason + ': se solicitó pausar.');
+    } else if (/reproducir|play|reanudar|resume/.test(label)) stopSleep(reason + '; la reproducción ya estaba pausada.');
     else stopSleep('No se pudo identificar el reproductor para pausarlo.');
   }
 
@@ -207,6 +302,14 @@
       if (!Spgem.settings.value.enabled) stopSleep('No se pausó: la extensión está apagada.');
       else if (key && key !== sleepTrack) stopSleep('Temporizador cancelado: cambió la canción antes de detectar su final.');
       else if (key && track.playing && Number.isFinite(track.cur) && Number.isFinite(track.dur) && track.dur > 0 && track.cur >= Math.max(0, track.dur - 1.5)) pauseForSleep();
+    }
+    if (sleepMode === 'queue') {
+      const track = Spgem.app && Spgem.app.track;
+      const info = Spgem.layout && Spgem.layout.queueEndInfo ? Spgem.layout.queueEndInfo() : { ok: false, message: 'No se puede comprobar la cola.' };
+      if (!Spgem.settings.value.enabled) stopSleep('No se pausó: la extensión está apagada.');
+      else if (!info.ok || !info.visible) stopSleep('Temporizador de cola cancelado: la cola dejó de estar visible o completa.');
+      else if (info.lastKey !== sleepQueueKey || info.count !== sleepQueueCount || info.signature !== sleepQueueSignature || (sleepQueueId && info.lastId !== sleepQueueId)) stopSleep('Temporizador de cola cancelado: la cola cambió.');
+      else if (sleepQueueId && track.id === sleepQueueId && track.playing && Number.isFinite(track.cur) && Number.isFinite(track.dur) && track.dur > 0 && track.cur >= Math.max(0, track.dur - 1.5)) pauseForSleep();
     }
     paintExtras();
   }
@@ -232,7 +335,7 @@
   }
 
   function paintExtras() {
-    if (nodes.timerStatus) nodes.timerStatus.textContent = sleepMode === 'time' ? 'Quedan ' + formatTime(Math.max(0, Math.ceil((sleepUntil - Date.now()) / 1000))) + '. Mantén Spotify abierto.' : sleepMode === 'track' ? 'Se pausará cerca del final de la canción actual. Si cambias de canción, se cancela.' : sleepMessage;
+    if (nodes.timerStatus) nodes.timerStatus.textContent = sleepMode === 'time' ? 'Quedan ' + formatTime(Math.max(0, Math.ceil((sleepUntil - Date.now()) / 1000))) + '. Mantén Spotify abierto.' : sleepMode === 'track' ? 'Se pausará cerca del final de la canción actual. Si cambias de canción, se cancela.' : sleepMode === 'queue' ? 'Se pausará al terminar la última canción confirmada de la cola. Si cambia la cola o deja de estar visible, se cancela.' : sleepMessage;
     if (nodes.queueStatus) nodes.queueStatus.textContent = queueSummary();
   }
 
@@ -591,9 +694,12 @@
     const endTrackButton = el('button', { type: 'button', class: 'spgem-seg-item', text: 'Al terminar la canción' });
     endTrackButton.addEventListener('click', sleepAtTrackEnd);
     timerButtons.appendChild(endTrackButton);
+    const endQueueButton = el('button', { type: 'button', class: 'spgem-seg-item', text: 'Al final de la cola' });
+    endQueueButton.addEventListener('click', sleepAtQueueEnd);
+    timerButtons.appendChild(endQueueButton);
     body.appendChild(timerButtons);
     body.appendChild(timerStatus);
-    body.appendChild(el('div', { class: 'spgem-note', text: 'El final de la cola no está disponible: Spotify puede ocultar canciones sin cargar. La pestaña debe permanecer abierta.' }));
+    body.appendChild(el('div', { class: 'spgem-note', text: 'El temporizador de cola solo se activa si Spotify expone todas las filas y su recuento total y la última canción es inequívoca; la cola debe permanecer abierta. Mantén la pestaña visible y la extensión encendida.' }));
     nodes.timerStatus = timerStatus;
     body.appendChild(section('Cola visible'));
     const queueStatus = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
@@ -760,8 +866,10 @@
     if (title) title.textContent = track.title || 'Nada sonando';
     if (artist) artist.textContent = track.artist || '';
     if (fill) {
-      const pct = track.pct === null || track.pct === undefined ? 0 : Math.max(0, Math.min(100, track.pct));
-      fill.style.transform = 'scaleX(' + Math.round(pct * 100) / 10000 + ')';
+      const pct = Spgem.layout && Spgem.layout.progressPercent
+        ? Spgem.layout.progressPercent()
+        : track.pct === null || track.pct === undefined ? 0 : Math.max(0, Math.min(100, track.pct));
+      fill.style.transform = 'scaleX(' + (pct / 100) + ')';
     }
     if (cur) cur.textContent = formatTime(track.cur);
     if (dur) dur.textContent = formatTime(track.dur);

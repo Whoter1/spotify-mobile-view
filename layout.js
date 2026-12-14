@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.13.0';
+  const VERSION = '8.14.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -668,7 +668,42 @@
     refreshExplorerRows();
   }
 
+  /* La cola de Spotify en el telefono: su panel puede no mostrarse, pero el
+   * arbol de la lista sigue en la pagina. Si no esta montada, se pulsa su
+   * boton una vez para que Spotify la dibuje. */
+  function queueRoot() {
+    const selector = '[data-testid="queue-page"], [data-testid="queue-view"]';
+    return document.querySelector(selector) || Spgem.scan(selector)[0] || null;
+  }
+
+  function prepareQueue() {
+    if (queueRoot()) return true;
+    const button = extraControl('queue');
+    if (!button) return false;
+    if (button.getAttribute('aria-pressed') !== 'true') button.click();
+    return true;
+  }
+
+  /* Lista de la cola tal como la tiene Spotify, o null si no se puede leer. */
+  function queueItems() {
+    const root = queueRoot();
+    if (!root || !root.isConnected) return null;
+    return Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'))
+      .map((row) => {
+        const data = rowTrackData(row);
+        const img = row.querySelector('img');
+        return {
+          title: data.title,
+          artist: data.artist,
+          seconds: data.seconds,
+          cover: img ? img.currentSrc || img.src || '' : '',
+        };
+      })
+      .filter((item) => item.title);
+  }
+
   function queueEndInfo() {
+
     const selector = '[data-testid="queue-page"], [data-testid="queue-view"]';
     const root = document.querySelector(selector) || Spgem.scan(selector)[0];
     if (!root || !root.isConnected) return { ok: false, message: 'Abre la cola de Spotify antes de activar este temporizador.' };
@@ -1078,10 +1113,14 @@
   /* Abrir y cerrar la cola deja marca en su boton: el icono de la capsula se
    * enciende mientras la cola esta a la vista, para no tener que adivinar si
    * esta abierta. */
+  function queueShown() {
+    return HTML.getAttribute('data-spgem-right') === 'open' || (!!Spgem.ui && Spgem.ui.queueOpen());
+  }
+
   function paintQueueButton() {
     const button = app.refs.queue;
     if (!button) return;
-    const open = HTML.getAttribute('data-spgem-right') === 'open';
+    const open = queueShown();
     /* El latido pasa por aqui cada segundo: solo se escribe cuando cambia,
      * que si no cada latido obliga a recalcular el estilo del boton. */
     const pressed = open ? 'true' : 'false';
@@ -1092,23 +1131,19 @@
     button.title = label;
   }
 
-  /* El boton de la capsula: abre la cola donde el pulgar llega, sin pasar por
-   * la hoja del reproductor. Si ya esta abierta, la cierra. */
+  /* El boton de la capsula abre la cola en su propia hoja, que se ve en el
+   * telefono. Si ya esta abierta, la cierra. */
   function toggleQueue() {
-    if (HTML.getAttribute('data-spgem-right') === 'open') {
+    if (queueShown()) {
       HTML.removeAttribute('data-spgem-right');
+      if (Spgem.ui) Spgem.ui.closeQueue();
       paintQueueButton();
-      return true;
-    }
-    /* openQueue pulsa el boton de cola de Spotify; si Spotify no lo dibujo,
-     * el cajon de la derecha sigue sirviendo: es donde vive la cola. Si
-     * tampoco hay cajon, se abre el reproductor completo, que la ofrece. */
-    if (!openQueue() && !toggleRight()) {
-      if (Spgem.ui) Spgem.ui.openPlayer();
       return false;
     }
+    HTML.removeAttribute('data-spgem-library');
+    if (Spgem.ui) Spgem.ui.openQueue();
     paintQueueButton();
-    return HTML.getAttribute('data-spgem-right') === 'open';
+    return true;
   }
 
   /* ------------------------------------------------------------------ */
@@ -1520,6 +1555,7 @@
 
   /* Cierra biblioteca y cola y apaga la lente: se usa al cambiar de pagina. */
   function closeDrawers() {
+    if (Spgem.ui && Spgem.ui.closeQueue) Spgem.ui.closeQueue();
     const libraryOpen = HTML.getAttribute('data-spgem-library') === 'open';
     const rightOpen = HTML.getAttribute('data-spgem-right') === 'open';
     if (!libraryOpen && !rightOpen) return;
@@ -1726,6 +1762,7 @@
     readPlayer();
     paintTrack();
     paintQueueButton();
+    if (Spgem.ui && Spgem.ui.paintQueue) Spgem.ui.paintQueue();
     syncExplorer();
     if (Spgem.ui) { Spgem.ui.checkSleep(); Spgem.ui.checkLocalFeatures(); }
     /* Sin observador de tamano, la medida vuelve al latido pero espaciada. */
@@ -2261,6 +2298,8 @@
     toggleRight,
     openQueue,
     toggleQueue,
+    prepareQueue,
+    queueItems,
     queueEndInfo,
     progressPercent,
     toggleLibrary,

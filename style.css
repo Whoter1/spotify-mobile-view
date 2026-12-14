@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.13.0
+/* Spotify Mobile View 8.14.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -2237,3 +2237,84 @@ html.spgem.spgem-amoled.spgem-solid:not(.spgem-classic) {
   }
 }
 
+
+
+/* ------------------------------------------------- hoja de la cola -- */
+
+/* La cola de Spotify, leida y dibujada aqui: lista de portadas, dos secciones
+ * y el tema del cristal. Solo lectura; no se toca la cola de Spotify. */
+html.spgem #spgem-sheet-queue .spgem-sheet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px 22px;
+  max-height: 88vh;
+}
+
+html.spgem .spgem-queue-label {
+  margin: 10px 4px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--spgem-ink-soft);
+}
+
+html.spgem .spgem-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px;
+  border-radius: 14px;
+  min-width: 0;
+}
+
+html.spgem .spgem-queue-row.is-now {
+  background: radial-gradient(120% 220% at 0% 50%, rgba(var(--spgem-tint), .45), rgba(var(--spgem-tint), 0) 70%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+}
+
+html.spgem .spgem-queue-cover {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, .08);
+}
+
+html.spgem .spgem-queue-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+html.spgem .spgem-queue-meta b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--spgem-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.spgem .spgem-queue-meta span {
+  font-size: 13px;
+  color: var(--spgem-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html.spgem .spgem-queue-time {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: var(--spgem-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+html.spgem .spgem-queue-row.is-now .spgem-queue-meta b {
+  color: var(--spgem-accent);
+}

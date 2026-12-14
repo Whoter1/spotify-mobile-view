@@ -718,9 +718,9 @@
     const queueStatus = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
     nodes.queueStatus = queueStatus;
     body.appendChild(queueStatus);
-    const queueButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Abrir cola de Spotify' });
+    const queueButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Abrir la cola' });
     queueButton.addEventListener('click', () => {
-      if (Spgem.layout && Spgem.layout.openQueue()) close('spgem-sheet-settings');
+      if (ui.openQueue()) close('spgem-sheet-settings');
     });
     body.appendChild(queueButton);
     nodes.localPanel = el('div');
@@ -778,6 +778,106 @@
   /* ------------------------------------------------------------------ */
   /* Reproductor a pantalla completa                                    */
   /* ------------------------------------------------------------------ */
+
+  /* ------------------------------------------------------------------ */
+  /* Cola: hoja propia con la lista que Spotify tiene en su cola          */
+  /* ------------------------------------------------------------------ */
+
+  /* En el telefono el panel de cola de Spotify no se ve. La lista se lee de
+   * ese panel aunque no se pinte y se dibuja aqui, en una hoja de la
+   * extension. Es solo lectura: muestra lo que Spotify tiene en su cola. */
+  const QUEUE_SHEET = 'spgem-sheet-queue';
+  let queueAskedAt = 0;
+
+  function queueOpen() {
+    const wrap = document.getElementById(QUEUE_SHEET);
+    return !!wrap && wrap.style.display === 'flex';
+  }
+
+  ui.queueOpen = queueOpen;
+
+  ui.openQueue = () => {
+    if (!nodes.queue) nodes.queue = makeSheet(QUEUE_SHEET);
+    /* Pide a Spotify que tenga su cola montada; si no hay boton, la hoja lo dice. */
+    if (Spgem.layout && Spgem.layout.prepareQueue) Spgem.layout.prepareQueue();
+    queueAskedAt = Date.now();
+    nodes.queueSig = '';
+    open(QUEUE_SHEET);
+    paintQueue();
+    return true;
+  };
+
+  ui.closeQueue = () => {
+    if (queueOpen()) close(QUEUE_SHEET);
+  };
+
+  function queueRow(item, now) {
+    return el('div', { class: 'spgem-queue-row' + (now ? ' is-now' : '') }, [
+      el('img', { class: 'spgem-queue-cover', alt: '', src: item.cover || null }),
+      el('div', { class: 'spgem-queue-meta' }, [
+        el('b', { text: item.title }),
+        el('span', { text: item.artist || '' }),
+      ]),
+      el('span', { class: 'spgem-queue-time', text: item.seconds ? formatTime(item.seconds) : '' }),
+    ]);
+  }
+
+  /* Se llama en cada latido: solo se redibuja si la cola o la cancion cambian,
+   * para no perder el sitio donde se estaba desplazando. */
+  function paintQueue() {
+    if (!queueOpen() || !nodes.queue) return;
+    const items = Spgem.layout && Spgem.layout.queueItems ? Spgem.layout.queueItems() : null;
+    const waiting = Date.now() - queueAskedAt < 4000;
+    const current = currentTrack();
+    const sig = JSON.stringify([items, waiting, current.title || '']);
+    if (sig === nodes.queueSig) return;
+    nodes.queueSig = sig;
+
+    const card = nodes.queue.card;
+    card.textContent = '';
+    card.appendChild(el('div', { class: 'spgem-grip' }));
+    card.appendChild(
+      el('div', { class: 'spgem-head' }, [
+        el('div', { class: 'spgem-head-title', text: 'Cola' }),
+        iconButton('down', 'Cerrar la cola', () => close(QUEUE_SHEET)),
+      ])
+    );
+    if (!items) {
+      card.appendChild(
+        el('div', {
+          class: 'spgem-note',
+          text: waiting
+            ? 'Abriendo la cola de Spotify…'
+            : 'Spotify no muestra su cola en esta pantalla. Pulsa Cola otra vez cuando Spotify termine de cargar.',
+        })
+      );
+      return;
+    }
+    if (!items.length) {
+      card.appendChild(el('div', { class: 'spgem-note', text: 'La cola de Spotify está vacía ahora mismo.' }));
+      return;
+    }
+    const first = items[0];
+    const nowPlaying = !!current.title && Spgem.norm(first.title) === Spgem.norm(current.title);
+    const next = nowPlaying ? items.slice(1) : items;
+    if (nowPlaying) {
+      card.appendChild(el('div', { class: 'spgem-queue-label', text: 'Sonando ahora' }));
+      card.appendChild(queueRow(first, true));
+    }
+    if (next.length) {
+      card.appendChild(el('div', { class: 'spgem-queue-label', text: 'A continuación · ' + next.length }));
+      for (const item of next) card.appendChild(queueRow(item, false));
+    }
+    card.appendChild(
+      el('div', {
+        class: 'spgem-note',
+        text: 'Solo lectura: refleja la cola de Spotify. Si Spotify no ha cargado la lista entera, aquí sale solo lo cargado.',
+      })
+    );
+  }
+
+
+  ui.paintQueue = paintQueue;
 
   ui.openPlayer = () => {
     if (!nodes.player) nodes.player = makeSheet('spgem-sheet-player');
@@ -841,16 +941,15 @@
     card.appendChild(snooze);
     card.appendChild(status);
 
-    if (Spgem.app && Spgem.app.parts && Spgem.app.parts.right) {
-      const queue = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide' }, [
-        icon('queue', 18),
-        el('span', { text: 'Cola y dispositivos' }),
-      ]);
-      queue.addEventListener('click', () => {
-        if (Spgem.layout) Spgem.layout.toggleRight();
-      });
-      card.appendChild(queue);
-    }
+    const queue = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide' }, [
+      icon('queue', 18),
+      el('span', { text: 'Cola' }),
+    ]);
+    queue.addEventListener('click', () => {
+      close('spgem-sheet-player');
+      ui.openQueue();
+    });
+    card.appendChild(queue);
 
     open('spgem-sheet-player');
     paintPlayer();

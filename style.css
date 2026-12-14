@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.14.3
+/* Spotify Mobile View 8.14.4
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -685,9 +685,6 @@ html.spgem #spgem-progress-fill {
 
 /* Explorador plegable para las canciones cargadas de una playlist o Tus me gusta. */
 html.spgem .spgem-explorer {
-  position: sticky;
-  top: 0;
-  z-index: 8;
   box-sizing: border-box;
   margin: 6px 10px 10px;
   border: 1px solid rgba(255, 255, 255, .12);

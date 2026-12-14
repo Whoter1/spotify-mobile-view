@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.14.4';
+  const VERSION = '8.14.5';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -656,6 +656,19 @@
     }
   }
 
+  function explorerPlacement(scroller) {
+    const tracklist = scroller.querySelector('[data-testid="playlist-tracklist"], [data-testid="tracklist"]');
+    if (tracklist && tracklist.parentElement) return { parent: tracklist.parentElement, before: tracklist };
+
+    const toolbar = scroller.querySelector('[data-testid="playlist-toolbar"], [data-testid="action-bar-row"]');
+    if (toolbar && toolbar.parentElement) return { parent: toolbar.parentElement, before: toolbar };
+
+    const header = scroller.querySelector('[data-testid="entity-header"]');
+    if (header && header.parentElement) return { parent: header.parentElement, before: header.nextElementSibling };
+
+    return { parent: scroller, before: null };
+  }
+
   function syncExplorer() {
     if (!isMobileView() || !explorerPage()) {
       if (explorer.wrap && explorer.wrap.parentElement) explorer.wrap.remove();
@@ -664,7 +677,11 @@
     buildExplorer();
     const scroller = mainScroller();
     if (!scroller) return;
-    if (explorer.wrap.parentElement !== scroller) scroller.insertBefore(explorer.wrap, scroller.firstChild);
+    const placement = explorerPlacement(scroller);
+    const { parent, before } = placement;
+    const placed = explorer.wrap.parentElement === parent &&
+      (before === explorer.wrap || (before ? explorer.wrap.nextElementSibling === before : parent.lastElementChild === explorer.wrap));
+    if (parent && !placed) parent.insertBefore(explorer.wrap, before);
     refreshExplorerRows();
   }
 

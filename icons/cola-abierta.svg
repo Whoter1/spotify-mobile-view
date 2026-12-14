@@ -1,50 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Cola abierta">
+  <!-- Mismo icono, encendido: con la cola abierta el disco se tiñe del color
+       de la portada y suelta un halo, como en la capsula. Sin `filter`: el
+       rectangulo de la region del filtro se ve en los conversores. -->
   <defs>
-    <radialGradient id="tint" cx=".5" cy=".6" r=".6">
-      <stop offset="0" stop-color="#ff6082" stop-opacity=".78"/>
-      <stop offset=".7" stop-color="#ff6082" stop-opacity=".28"/>
-      <stop offset="1" stop-color="#ff6082" stop-opacity=".12"/>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#35202f"/>
+      <stop offset="0.55" stop-color="#1d1220"/>
+      <stop offset="1" stop-color="#0b0810"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.26" cy="0.16" r="0.62">
+      <stop offset="0" stop-color="#ff5a7d" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ff5a7d" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="fill" x1="0" y1="0" x2="1" y2="1">
+    <radialGradient id="halo" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.55" stop-color="#ff5a7d" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#ff5a7d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.6" stop-color="#000" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="tint" cx="0.5" cy="0.62" r="0.62">
+      <stop offset="0" stop-color="#ff6082" stop-opacity=".9"/>
+      <stop offset="0.72" stop-color="#ff6082" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#ff6082" stop-opacity=".18"/>
+    </radialGradient>
+    <linearGradient id="fill" x1="0" y1="0" x2="0.55" y2="1">
       <stop offset="0" stop-color="#fff" stop-opacity=".3"/>
-      <stop offset=".55" stop-color="#fff" stop-opacity=".05"/>
+      <stop offset="0.55" stop-color="#fff" stop-opacity=".06"/>
       <stop offset="1" stop-color="#fff" stop-opacity=".14"/>
     </linearGradient>
-    <radialGradient id="edge" cx=".5" cy=".5" r=".5">
-      <stop offset=".72" stop-color="#fff" stop-opacity="0"/>
-      <stop offset="1" stop-color="#fff" stop-opacity=".22"/>
+    <radialGradient id="edge" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.74" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".24"/>
     </radialGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
-      <stop offset=".5" stop-color="#ffbecd" stop-opacity=".45"/>
-      <stop offset="1" stop-color="#ffbecd" stop-opacity=".8"/>
+      <stop offset="0" stop-color="#fff" stop-opacity=".9"/>
+      <stop offset="0.5" stop-color="#ffc6d2" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#ffc6d2" stop-opacity=".7"/>
     </linearGradient>
     <linearGradient id="spec" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity=".65"/>
+      <stop offset="0" stop-color="#fff" stop-opacity=".58"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
-    <mask id="outside">
-      <rect width="512" height="512" fill="#fff"/>
-      <circle cx="256" cy="256" r="200" fill="#000"/>
-    </mask>
-    <filter id="blur" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="18"/>
-    </filter>
-    <filter id="glyphShadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity=".4"/>
-    </filter>
+    <linearGradient id="tileRim" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#ffb9c7" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".06"/>
+    </linearGradient>
   </defs>
 
-  <circle cx="256" cy="256" r="212" fill="#ff5a7d" fill-opacity=".55" filter="url(#blur)" mask="url(#outside)"/>
-  <circle cx="256" cy="274" r="200" fill="#000" fill-opacity=".35" filter="url(#blur)" mask="url(#outside)"/>
-  <circle cx="256" cy="256" r="200" fill="url(#tint)"/>
-  <circle cx="256" cy="256" r="200" fill="url(#fill)"/>
-  <circle cx="256" cy="256" r="200" fill="url(#edge)"/>
-  <circle cx="256" cy="256" r="198.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
-  <ellipse cx="256" cy="150" rx="140" ry="78" fill="url(#spec)" opacity=".55"/>
+  <rect width="512" height="512" rx="112" fill="url(#tile)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <rect x="1" y="1" width="510" height="510" rx="111" fill="none" stroke="url(#tileRim)" stroke-width="2"/>
 
-  <g transform="translate(145.6 145.6) scale(9.2)" filter="url(#glyphShadow)">
-    <path d="M3.5 6h13M3.5 11.5h13M3.5 17h8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
-    <path d="M15.2 14.3v6.4l5.3-3.2z" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="196" fill="url(#halo)"/>
+  <circle cx="256" cy="268" r="180" fill="url(#shadow)"/>
+  <circle cx="256" cy="256" r="170" fill="url(#tint)"/>
+  <circle cx="256" cy="256" r="170" fill="url(#fill)"/>
+  <circle cx="256" cy="256" r="170" fill="url(#edge)"/>
+  <circle cx="256" cy="256" r="168.5" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <ellipse cx="256" cy="172" rx="112" ry="58" fill="url(#spec)" opacity=".45"/>
+
+  <g transform="translate(142 129.2) scale(9.5)" fill="none" stroke="#fff" stroke-linecap="round">
+    <path d="M3.5 6h13M3.5 11.5h13M3.5 17h8" stroke-width="2.1"/>
+    <path d="M15.2 14.3v6.4l5.3-3.2z" fill="#fff" stroke-width="1.2" stroke-linejoin="round"/>
   </g>
 </svg>

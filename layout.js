@@ -708,7 +708,7 @@
   }
 
   function hasCover(node) {
-    return !!(node && node.querySelector('img, [data-testid*="cover" i], [style*="background-image"]'));
+    return !!(node && node.querySelector('img, [data-encore-id="image"], [data-testid*="cover" i], [style*="background-image"]'));
   }
 
   function queueRows(root) {
@@ -869,12 +869,14 @@
     return queueRows(root)
       .map((row) => {
         const data = queueData(row);
-        const img = row.querySelector('img');
-        let cover = img ? img.currentSrc || img.src || '' : '';
-        if (!cover) {
-          const art = row.querySelector('[style*="background-image"]');
-          const match = art ? /url\(["']?(.*?)["']?\)/.exec(art.getAttribute('style') || '') : null;
-          if (match) cover = match[1];
+        const art = row.querySelector('img, [data-encore-id="image"], [data-testid*="cover" i], [style*="background-image"]');
+        let cover = '';
+        if (art) {
+          if (art.tagName === 'IMG') cover = art.currentSrc || art.src || '';
+          else {
+            const match = /url\(["']?(.*?)["']?\)/.exec(art.getAttribute('style') || '');
+            cover = match ? match[1] : art.getAttribute('src') || '';
+          }
         }
         return {
           title: data.title,

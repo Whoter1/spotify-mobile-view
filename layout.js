@@ -679,6 +679,7 @@
   let queueRootCachePath = '';
   let queueRootMissAt = 0;
   let pinnedQueue = null;
+  let pinnedQueueHost = null;
   let pinnedQueueStyle = null;
   const queueRowIds = new WeakMap();
   let queueRowId = 0;
@@ -831,16 +832,19 @@
     return true;
   }
 
-  /* Mientras la hoja de la cola esta abierta, el panel de Spotify se queda
-   * montado y con alto real, pero fuera de la pantalla: asi Spotify dibuja sus
-   * filas (la lista es virtual). Si se dejara `display:none` no habria filas
-   * que leer. */
+  /* El panel de Spotify cuelga de varios envoltorios y el que la extension
+   * oculta es el hijo directo de la cuadricula, no el `aside`. Se muestra ese
+   * envoltorio fuera de la pantalla y con alto real: si solo se mostrara el
+   * `aside`, seguiria dentro de un padre con `display:none` y no dibujaria sus
+   * filas. */
   function pinQueuePanel(node) {
-    if (!node || pinnedQueue === node) return;
+    const host = (hostInRoot(node) || node);
+    if (!node || (pinnedQueue === node && pinnedQueueHost === host)) return;
     unpinQueuePanel();
     pinnedQueue = node;
-    pinnedQueueStyle = node.getAttribute('style');
-    const set = (name, value) => node.style.setProperty(name, value, 'important');
+    pinnedQueueHost = host;
+    pinnedQueueStyle = host.getAttribute('style');
+    const set = (name, value) => host.style.setProperty(name, value, 'important');
     set('display', 'flex');
     set('position', 'fixed');
     set('left', '-20000px');
@@ -852,13 +856,15 @@
     set('pointer-events', 'none');
     set('visibility', 'visible');
     set('z-index', '0');
+    set('overflow', 'visible');
   }
 
   function unpinQueuePanel() {
-    if (!pinnedQueue) return;
-    if (pinnedQueueStyle === null) pinnedQueue.removeAttribute('style');
-    else pinnedQueue.setAttribute('style', pinnedQueueStyle);
+    if (!pinnedQueueHost) return;
+    if (pinnedQueueStyle === null) pinnedQueueHost.removeAttribute('style');
+    else pinnedQueueHost.setAttribute('style', pinnedQueueStyle);
     pinnedQueue = null;
+    pinnedQueueHost = null;
     pinnedQueueStyle = null;
   }
 

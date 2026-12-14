@@ -1,5 +1,30 @@
 # Handoff: Spotify Mobile View — contexto para el siguiente chat
 
+## 8.13.0: la cola a un toque desde la capsula (sin verificar en Orion)
+Pedido del usuario: en la app del telefono la cola de Spotify no aparece por
+ningun sitio comodo, mientras que en escritorio si. La cola ya existia en el
+codigo (`toggleRight`, cajon `data-spgem-right`) pero solo se alcanzaba desde la
+hoja del reproductor completo, dos toques y medio.
+
+- `dom.js`: icono nuevo `queue` en `ICONS` (tres lineas + triangulo relleno; el
+  triangulo va con `fill="currentColor" stroke="none"` porque a 20 px el
+  contorno se cierra).
+- `layout.js`: `paintQueueButton()` deja `aria-pressed` y la etiqueta al dia, y
+  `toggleQueue()` abre o cierra. `openQueue()` pulsa antes el boton de cola de
+  Spotify; si Spotify no lo dibujo, cae a `toggleRight()`, que abre el cajon
+  derecho. El boton es `#spgem-queue` en `#spgem-controls`, entre *siguiente* y
+  la rueda, y queda en `app.refs.queue`. `paintQueueButton()` tambien se llama
+  desde `toggleRight`, `openQueue`, `closeDrawers` y el latido.
+- `style.css`: bloque del disco de vidrio (36 px, desenfoque de 9 px, filo
+  interior) y su estado encendido con `rgba(var(--spgem-tint), …)`, mas la
+  variante AMOLED y el tamano reducido en horizontal.
+- `icons/`: los SVG del icono (`cola-reposo`, `cola-abierta`, `cola-contador`
+  y `cola-glifo`, este ultimo con `currentColor`). Nuevo flujo
+  `iconos-png.yml`: convierte cada SVG a PNG de 512, 128 y 64 px con librsvg,
+  revisa firma y tamano, y los commitea en `icons/png/` y los deja como
+  artefacto de la ejecucion. No toca `extension-zip.yml` ni los ZIP.
+- Version 8.13.0 en `manifest.json`, `layout.js`, `style.css` y `README.md`.
+
 ## El repositorio es privado, y eso no es un fallo
 `Whoter1/spotify-mobile-view` es privado a proposito. Consecuencia que costo una
 tarde entender: los enlaces de descarga

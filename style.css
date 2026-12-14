@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.12.0
+/* Spotify Mobile View 8.13.0
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -577,6 +577,49 @@ html.spgem .spgem-icon-btn {
 html.spgem .spgem-icon-btn:active {
   background: rgba(255, 255, 255, .15);
   transform: scale(.92);
+}
+
+/* La cola: un disco de vidrio pegado al pulgar, entre "siguiente" y la rueda.
+ * En la app de Spotify del telefono esto vive al fondo del reproductor
+ * completo; aqui esta siempre a un toque desde la capsula. */
+html.spgem #spgem-queue {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  margin: 0 2px;
+  background:
+    radial-gradient(75% 75% at 34% 16%, rgba(255, 255, 255, .38) 0%, rgba(255, 255, 255, .1) 62%, rgba(255, 255, 255, .2) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .52),
+    inset 0 0 0 1px rgba(255, 255, 255, .14),
+    0 4px 12px rgba(0, 0, 0, .34);
+  -webkit-backdrop-filter: blur(9px) saturate(1.6);
+  backdrop-filter: blur(9px) saturate(1.6);
+  transition: background .22s ease, box-shadow .22s ease, transform .26s var(--spgem-spring);
+}
+
+/* Con la cola abierta el disco se tiñe del color de la portada y se enciende:
+ * el mismo aviso que la barra de progreso. */
+html.spgem #spgem-queue[aria-pressed="true"] {
+  background:
+    radial-gradient(80% 80% at 50% 62%, rgba(var(--spgem-tint), .9) 0%, rgba(var(--spgem-tint), .34) 68%, rgba(255, 255, 255, .16) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .6),
+    inset 0 0 12px rgba(255, 255, 255, .16),
+    0 0 18px rgba(var(--spgem-tint), .6),
+    0 4px 12px rgba(0, 0, 0, .34);
+}
+
+/* Hundimiento propio: la regla de :active de .spgem-icon-btn no llega aqui
+ * porque esta lleva id, y se quedaria sin respuesta al toque. */
+html.spgem #spgem-queue:active {
+  background:
+    radial-gradient(75% 75% at 34% 16%, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, .06) 62%, rgba(255, 255, 255, .14) 100%);
+}
+
+html.spgem #spgem-queue[aria-pressed="true"]:active {
+  background:
+    radial-gradient(80% 80% at 50% 62%, rgba(var(--spgem-tint), .8) 0%, rgba(var(--spgem-tint), .3) 68%, rgba(255, 255, 255, .14) 100%);
 }
 
 /* El boton de reproducir: una esfera de vidrio, no un circulo plano. */
@@ -2061,6 +2104,14 @@ html.spgem.spgem-desktop.spgem-still :is([role="menu"], [role="dialog"]) {
     height: 38px;
   }
 
+  /* La cola encoge con el resto: en una fila de 60 px, 36 px de disco piden
+   * mas alto del que hay. */
+  html.spgem:not(.spgem-classic):not(.spgem-desktop) #spgem-queue {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+
   /* Las pestanas pasan a solo icono: con el nombre no caben al lado. La lente
    * se recoloca sola, porque se mide sobre el boton activo. */
   html.spgem:not(.spgem-classic):not(.spgem-desktop) #spgem-tabs {
@@ -2153,6 +2204,23 @@ html.spgem.spgem-amoled:not(.spgem-classic) :is(
     var(--spgem-amoled-glass) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22),
     inset 0 0 0 1px rgba(255, 255, 255, .11) !important;
+}
+
+/* El disco de la cola tambien se apaga en AMOLED, pero conserva su aviso
+ * encendido: si se tiñe cuando esta abierta, no se confunde con la rueda. */
+html.spgem.spgem-amoled:not(.spgem-classic) #spgem-queue {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05), transparent 40%),
+    var(--spgem-amoled-glass) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2),
+    inset 0 0 0 1px rgba(255, 255, 255, .1) !important;
+}
+
+html.spgem.spgem-amoled:not(.spgem-classic) #spgem-queue[aria-pressed="true"] {
+  background:
+    radial-gradient(80% 80% at 50% 62%, rgba(var(--spgem-tint), .9) 0%, rgba(var(--spgem-tint), .34) 68%, rgba(255, 255, 255, .12) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .5),
+    0 0 16px rgba(var(--spgem-tint), .55) !important;
 }
 
 html.spgem.spgem-amoled:not(.spgem-classic) #spgem-pill::before {

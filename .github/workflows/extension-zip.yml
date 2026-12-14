@@ -14,6 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Un error de sintaxis en cualquiera de los scripts deja la extension
+      # muerta y el ZIP se publicaba igual. Aqui se para antes.
+      - name: Revisar el JavaScript
+        run: |
+          for file in content.js dom.js layout.js settings.js ui.js panel.js; do
+            node --check "$file" || { echo "no compila: $file"; exit 1; }
+          done
+          echo "los seis scripts compilan"
+
       # El logo se dibuja en SVG, que es texto y se puede mantener a mano. Los
       # iconos del manifiesto son PNG: se generan aqui. El runner no trae
       # conversor de SVG, asi que se instala (librsvg es ligero); ImageMagick

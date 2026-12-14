@@ -1,0 +1,79 @@
+name: Iconos PNG
+
+# Los iconos de la cola viven como SVG en icons/: son texto y se mantienen a
+# mano. Los PNG que piden una presentacion o un mockup se generan aqui, porque
+# en el dispositivo no hay conversor. El flujo los deja en icons/png/ y los
+# vuelve a commitear solo si alguno cambio, asi que el repositorio siempre trae
+# la version buena al lado del SVG.
+
+on:
+  push:
+    paths:
+      - "icons/*.svg"
+      - ".github/workflows/iconos-png.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  png:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # librsvg es ligero y respeta los filtros y las mascaras de los SVG, que
+      # es justo lo que hace el vidrio. ImageMagick queda de respaldo.
+      - name: Instalar el conversor de SVG
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+
+      - name: Convertir cada icono a PNG
+        run: |
+          mkdir -p icons/png
+          for svg in icons/*.svg; do
+            name=$(basename "$svg" .svg)
+            for size in 512 128 64; do
+              rsvg-convert -w ${size} -h ${size} "$svg" -o "icons/png/${name}-${size}.png"
+            done
+          done
+          ls -l icons/png
+
+      - name: Comprobar que los PNG son PNG de verdad
+        run: |
+          python3 - <<'PY'
+          import glob, struct
+          firma = b"\x89PNG\r\n\x1a\n"
+          malos = []
+          for ruta in sorted(glob.glob("icons/png/*.png")):
+              with open(ruta, "rb") as f:
+                  cabecera = f.read(24)
+              if len(cabecera) < 24 or cabecera[:8] != firma:
+                  malos.append(ruta)
+                  continue
+              ancho, alto = struct.unpack(">II", cabecera[16:24])
+              if ancho != alto:
+                  malos.append(ruta)
+              print(ruta, ancho, "x", alto)
+          if malos:
+              raise SystemExit("PNG invalidos: " + ", ".join(malos))
+          PY
+
+      - name: Guardar los PNG en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons/png
+          if git diff --staged --quiet; then
+            echo "los PNG ya estaban al dia"
+            exit 0
+          fi
+          git commit -m "Regenerate queue icon PNGs"
+          git push
+
+      - name: Dejar los PNG tambien en la ejecucion
+        uses: actions/upload-artifact@v4
+        with:
+          name: iconos-cola-png
+          path: icons/png

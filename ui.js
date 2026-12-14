@@ -843,7 +843,7 @@
 
     if (Spgem.app && Spgem.app.parts && Spgem.app.parts.right) {
       const queue = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide' }, [
-        icon('list', 18),
+        icon('queue', 18),
         el('span', { text: 'Cola y dispositivos' }),
       ]);
       queue.addEventListener('click', () => {

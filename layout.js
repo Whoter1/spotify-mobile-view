@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.12.0';
+  const VERSION = '8.13.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -1066,11 +1066,49 @@
     if (!livePart('right')) return false;
     if (HTML.getAttribute('data-spgem-right') === 'open') {
       HTML.removeAttribute('data-spgem-right');
+      paintQueueButton();
       return true;
     }
     HTML.setAttribute('data-spgem-right', 'open');
     HTML.removeAttribute('data-spgem-library');
+    paintQueueButton();
     return true;
+  }
+
+  /* Abrir y cerrar la cola deja marca en su boton: el icono de la capsula se
+   * enciende mientras la cola esta a la vista, para no tener que adivinar si
+   * esta abierta. */
+  function paintQueueButton() {
+    const button = app.refs.queue;
+    if (!button) return;
+    const open = HTML.getAttribute('data-spgem-right') === 'open';
+    /* El latido pasa por aqui cada segundo: solo se escribe cuando cambia,
+     * que si no cada latido obliga a recalcular el estilo del boton. */
+    const pressed = open ? 'true' : 'false';
+    if (button.getAttribute('aria-pressed') === pressed) return;
+    button.setAttribute('aria-pressed', pressed);
+    const label = open ? 'Cerrar la cola' : 'Abrir la cola';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+
+  /* El boton de la capsula: abre la cola donde el pulgar llega, sin pasar por
+   * la hoja del reproductor. Si ya esta abierta, la cierra. */
+  function toggleQueue() {
+    if (HTML.getAttribute('data-spgem-right') === 'open') {
+      HTML.removeAttribute('data-spgem-right');
+      paintQueueButton();
+      return true;
+    }
+    /* openQueue pulsa el boton de cola de Spotify; si Spotify no lo dibujo,
+     * el cajon de la derecha sigue sirviendo: es donde vive la cola. Si
+     * tampoco hay cajon, se abre el reproductor completo, que la ofrece. */
+    if (!openQueue() && !toggleRight()) {
+      if (Spgem.ui) Spgem.ui.openPlayer();
+      return false;
+    }
+    paintQueueButton();
+    return HTML.getAttribute('data-spgem-right') === 'open';
   }
 
   /* ------------------------------------------------------------------ */
@@ -1101,19 +1139,25 @@
     const prev = bottomButton('prev', 'Anterior', 20);
     const play = bottomButton('play', 'Reproducir o pausar', 22);
     const next = bottomButton('next', 'Siguiente', 20);
+    const queue = bottomButton('queue', 'Abrir la cola', 20);
     const gear = bottomButton('gear', 'Ajustes', 20);
     play.classList.add('spgem-play');
     prev.id = 'spgem-prev';
     next.id = 'spgem-next';
+    /* La cola va pegada al pulgar, antes de la rueda: es la pieza que mas se
+     * busca y antes solo estaba dentro de la hoja del reproductor. */
+    queue.id = 'spgem-queue';
+    queue.setAttribute('aria-pressed', 'false');
 
     prev.addEventListener('click', () => control('prev'));
     play.addEventListener('click', () => control('play'));
     next.addEventListener('click', () => control('next'));
+    queue.addEventListener('click', () => toggleQueue());
     gear.addEventListener('click', () => {
       if (Spgem.ui) Spgem.ui.openSettings();
     });
 
-    const controls = el('div', { id: 'spgem-controls' }, [prev, play, next, gear]);
+    const controls = el('div', { id: 'spgem-controls' }, [prev, play, next, queue, gear]);
 
     const fill = el('div', { id: 'spgem-progress-fill' });
     const progress = el('div', { id: 'spgem-progress', role: 'button', 'aria-label': 'Progreso' }, [fill]);
@@ -1168,6 +1212,7 @@
       artist,
       play,
       fill,
+      queue,
       tabs: tabButtons,
       tabsEl: tabs,
       lens,
@@ -1481,6 +1526,7 @@
     HTML.removeAttribute('data-spgem-library');
     HTML.removeAttribute('data-spgem-right');
     setActiveTab('');
+    paintQueueButton();
   }
 
   const isEnabled = () => Spgem.settings.value.enabled !== false;
@@ -1679,6 +1725,7 @@
     pruneTopBar();
     readPlayer();
     paintTrack();
+    paintQueueButton();
     syncExplorer();
     if (Spgem.ui) { Spgem.ui.checkSleep(); Spgem.ui.checkLocalFeatures(); }
     /* Sin observador de tamano, la medida vuelve al latido pero espaciada. */
@@ -2125,6 +2172,7 @@
       if (!livePart('right')) refresh();
       HTML.setAttribute('data-spgem-right', 'open');
       HTML.removeAttribute('data-spgem-library');
+      paintQueueButton();
     }
     return true;
   }
@@ -2212,6 +2260,7 @@
     seek,
     toggleRight,
     openQueue,
+    toggleQueue,
     queueEndInfo,
     progressPercent,
     toggleLibrary,

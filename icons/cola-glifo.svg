@@ -1,0 +1,7 @@
+<!-- Solo el dibujo, sin el disco de vidrio. `currentColor` lo deja tomar el
+     color del texto donde se use; `color` en la raiz es el respaldo que usan
+     los conversores a PNG, donde no hay texto que heredar. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" color="#ffffff">
+  <path d="M3.5 6h13M3.5 11.5h13M3.5 17h8" stroke-width="2" stroke-linecap="round"/>
+  <path d="M15.2 14.3v6.4l5.3-3.2z" fill="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>

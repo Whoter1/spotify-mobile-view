@@ -356,17 +356,22 @@
   const CARD_STYLE =
     'width:100%;max-width:520px;max-height:84vh;overflow:auto;-webkit-overflow-scrolling:touch;';
 
-  /* La hoja de ajustes es la unica que necesita cabecera fija: se le pone un
-   * alto que siempre cabe en la pantalla, contando el relleno de la hoja. */
+  /* Ajustes y cola conservan la cabecera fuera de su zona desplazable. La cola
+   * respeta ademas los margenes seguros del iPhone y la Dynamic Island. */
   const SETTINGS_CARD_STYLE =
     'width:100%;max-width:520px;max-height:calc(100dvh - 20px);' +
+    'display:flex;flex-direction:column;overflow:hidden;';
+  const QUEUE_CARD_STYLE =
+    'width:100%;max-width:520px;' +
+    'max-height:calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);' +
+    'max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);' +
     'display:flex;flex-direction:column;overflow:hidden;';
 
   function makeSheet(id) {
     const wrap = el('div', { id, class: 'spgem-sheet', style: SHEET_STYLE });
-    /* La de ajustes lleva cabecera fija y cuerpo que baja; las demas, una
-     * tarjeta normal que baja entera. */
-    const style = id === 'spgem-sheet-settings' ? SETTINGS_CARD_STYLE : CARD_STYLE;
+    if (id === QUEUE_SHEET) wrap.style.paddingTop = 'calc(10px + env(safe-area-inset-top, 0px))';
+    /* Ajustes y cola tienen cabecera fija y solo desplazan su propio cuerpo. */
+    const style = id === 'spgem-sheet-settings' ? SETTINGS_CARD_STYLE : id === QUEUE_SHEET ? QUEUE_CARD_STYLE : CARD_STYLE;
     const card = el('div', { class: 'spgem-sheet-card', style });
     if (Spgem.app && Spgem.app.cssFailed) {
       /* Sin el CSS de la extension la hoja no tendria fondo ni color. */
@@ -859,16 +864,25 @@
     nodes.queueSig = sig;
 
     const card = nodes.queue.card;
+    const previousBody = card.querySelector('.spgem-queue-body');
+    const previousScrollTop = previousBody ? previousBody.scrollTop : 0;
     card.textContent = '';
     card.appendChild(el('div', { class: 'spgem-grip' }));
     card.appendChild(
-      el('div', { class: 'spgem-head' }, [
+      el('div', { class: 'spgem-head spgem-queue-head' }, [
         el('div', { class: 'spgem-head-title', text: 'Cola' }),
         iconButton('down', 'Cerrar la cola', () => close(QUEUE_SHEET)),
       ])
     );
+    const body = el('div', {
+      class: 'spgem-queue-body',
+      style: 'flex:1 1 auto;min-height:0;max-height:calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 136px);max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 136px);overflow-y:auto;-webkit-overflow-scrolling:touch;',
+    });
+    card.appendChild(body);
+    const restoreScroll = () => { body.scrollTop = previousScrollTop; };
+
     if (!items) {
-      card.appendChild(
+      body.appendChild(
         el('div', {
           class: 'spgem-note',
           text: waiting
@@ -876,32 +890,35 @@
             : 'No se pudo leer la cola. Ábrela con el botón «Cola» del reproductor y vuelve a intentarlo.',
         })
       );
-      if (!waiting) card.appendChild(queueFallback());
+      if (!waiting) body.appendChild(queueFallback());
+      restoreScroll();
       return;
     }
     if (!items.length) {
-      card.appendChild(el('div', { class: 'spgem-note', text: 'La cola de Spotify está vacía o aún no cargó las canciones.' }));
-      card.appendChild(queueFallback());
+      body.appendChild(el('div', { class: 'spgem-note', text: 'La cola de Spotify está vacía o aún no cargó las canciones.' }));
+      body.appendChild(queueFallback());
+      restoreScroll();
       return;
     }
     const first = items[0];
     const nowPlaying = !!current.title && Spgem.norm(first.title) === Spgem.norm(current.title);
     const next = nowPlaying ? items.slice(1) : items;
     if (nowPlaying) {
-      card.appendChild(el('div', { class: 'spgem-queue-label', text: 'Sonando ahora' }));
-      card.appendChild(queueRow(first, true));
+      body.appendChild(el('div', { class: 'spgem-queue-label', text: 'Sonando ahora' }));
+      body.appendChild(queueRow(first, true));
     }
     if (next.length) {
-      card.appendChild(el('div', { class: 'spgem-queue-label', text: 'A continuación · ' + next.length }));
-      for (const item of next) card.appendChild(queueRow(item, false));
+      body.appendChild(el('div', { class: 'spgem-queue-label', text: 'A continuación · ' + next.length }));
+      for (const item of next) body.appendChild(queueRow(item, false));
     }
-    card.appendChild(
+    body.appendChild(
       el('div', {
         class: 'spgem-note',
         text: 'Solo lectura: refleja la cola de Spotify. Si Spotify no ha cargado la lista entera, aquí sale solo lo cargado.',
       })
     );
-    card.appendChild(queueFallback());
+    body.appendChild(queueFallback());
+    restoreScroll();
   }
 
 

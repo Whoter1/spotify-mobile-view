@@ -1,4 +1,4 @@
-/* Spotify Mobile View 8.14.2
+/* Spotify Mobile View 8.14.3
  * Liquid Glass sobre la version de escritorio de Spotify. Todo lo que sigue
  * cuelga de la clase .spgem en <html>: sin ella la pagina queda como Spotify
  * la entrega. */
@@ -2248,7 +2248,30 @@ html.spgem #spgem-sheet-queue .spgem-sheet-card {
   flex-direction: column;
   gap: 4px;
   padding: 10px 14px 22px;
-  max-height: 88vh;
+  overflow: hidden;
+}
+
+html.spgem #spgem-sheet-queue .spgem-queue-head {
+  flex: 0 0 auto;
+  min-height: 48px;
+  margin: 0;
+  padding: 2px 2px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .12);
+}
+
+html.spgem #spgem-sheet-queue .spgem-head-title {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+html.spgem #spgem-sheet-queue .spgem-queue-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
 
 html.spgem .spgem-queue-label {

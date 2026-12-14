@@ -328,23 +328,21 @@
   }
 
   function queueSummary() {
-    const root = document.querySelector('[data-testid="queue-page"], [data-testid="queue-view"]');
-    if (!root || !root.getClientRects().length) return 'Abre la cola de Spotify para leer las canciones visibles.';
-    const rows = Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'));
-    if (!rows.length) return 'No se pueden leer canciones de la cola en esta vista.';
+    const layout = Spgem.layout;
+    if (!layout || !layout.queueVisible || !layout.queueVisible()) return 'Abre la cola de Spotify para leer las canciones visibles.';
+    const items = layout.queueItems ? layout.queueItems() : null;
+    if (!items) return 'No se pueden leer canciones de la cola en esta vista.';
+    if (!items.length) return 'No se pueden leer canciones de la cola en esta vista.';
     let seconds = 0;
     let count = 0;
-    for (const row of rows) {
-      const cells = Array.from(row.querySelectorAll('[data-testid="tracklist-row-duration"], [role="gridcell"]'));
-      const text = cells.map((cell) => (cell.textContent || '').trim()).find((value) => /^\d{1,2}:\d{2}(?::\d{2})?$/.test(value));
-      if (!text) continue;
-      const parts = text.split(':').map(Number);
-      seconds += parts.reduce((total, part) => total * 60 + part, 0);
+    for (const item of items) {
+      if (!Number.isFinite(item.seconds)) continue;
+      seconds += item.seconds;
       count += 1;
     }
     if (!count) return 'Spotify no muestra la duración de las canciones visibles.';
     const finish = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return 'Al menos ' + formatTime(seconds) + ' en filas visibles · fin orientativo ' + finish + ' (' + count + ' de ' + rows.length + ' filas). No incluye tiempo no visible; la cola puede tener más canciones sin cargar.';
+    return 'Al menos ' + formatTime(seconds) + ' en filas visibles · fin orientativo ' + finish + ' (' + count + ' de ' + items.length + ' filas). No incluye tiempo no visible; la cola puede tener más canciones sin cargar.';
   }
 
   function paintExtras() {
@@ -848,7 +846,7 @@
           class: 'spgem-note',
           text: waiting
             ? 'Abriendo la cola de Spotify…'
-            : 'Spotify no muestra su cola en esta pantalla. Pulsa Cola otra vez cuando Spotify termine de cargar.',
+            : 'Spotify no expone su lista de cola en esta vista. Abre «Cola» en el reproductor de Spotify y vuelve a intentarlo.',
         })
       );
       return;

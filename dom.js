@@ -77,16 +77,22 @@
    * fallo de las versiones anteriores, que devolvian una lista vacia. */
   const scan = (selector, scope) => {
     Spgem.stats.scan += 1;
-    const root = scope || document;
     const found = [];
-    if (!root || !root.querySelectorAll) return found;
-    try {
-      found.push(...root.querySelectorAll(selector));
-    } catch (e) {
-      return found;
-    }
-    for (const node of found) {
-      if (node.shadowRoot) found.push(...scan(selector, node.shadowRoot));
+    const pending = [scope || document];
+    const visited = new Set();
+    while (pending.length) {
+      const root = pending.pop();
+      if (!root || visited.has(root) || !root.querySelectorAll) continue;
+      visited.add(root);
+      try {
+        found.push(...root.querySelectorAll(selector));
+      } catch (e) {
+        continue;
+      }
+      if (root.shadowRoot) pending.push(root.shadowRoot);
+      for (const node of root.querySelectorAll('*')) {
+        if (node.shadowRoot) pending.push(node.shadowRoot);
+      }
     }
     return found;
   };

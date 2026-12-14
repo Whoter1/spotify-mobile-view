@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.14.0';
+  const VERSION = '8.14.1';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -668,12 +668,42 @@
     refreshExplorerRows();
   }
 
-  /* La cola de Spotify en el telefono: su panel puede no mostrarse, pero el
-   * arbol de la lista sigue en la pagina. Si no esta montada, se pulsa su
-   * boton una vez para que Spotify la dibuje. */
+  /* La cola de Spotify en el telefono: tambien se busca dentro de componentes
+   * web y, si Spotify la abre como pagina, por su ruta dedicada. */
+  let queueRootCache = null;
+  let queueRootCachePath = '';
+  let queueRootMissAt = 0;
+
+  function queueRows(root) {
+    return root ? Spgem.scan('[data-testid="tracklist-row"]', root) : [];
+  }
+
   function queueRoot() {
+    const path = window.location.pathname;
+    if (queueRootCache && queueRootCachePath === path && queueRootCache.isConnected) return queueRootCache;
+    if (queueRootCachePath === path && Date.now() - queueRootMissAt < 1500) return null;
+    queueRootCache = null;
+    queueRootCachePath = path;
+    queueRootMissAt = Date.now();
+
     const selector = '[data-testid="queue-page"], [data-testid="queue-view"]';
-    return document.querySelector(selector) || Spgem.scan(selector)[0] || null;
+    const root = Spgem.scan(selector)[0];
+    if (root) {
+      queueRootCache = root;
+      return root;
+    }
+
+    for (const panel of Spgem.scan('[data-testid*="queue-panel" i]')) {
+      if (!queueRows(panel).length) continue;
+      queueRootCache = panel;
+      return panel;
+    }
+
+    if (/(?:^|\/)queue\/?$/.test(path) && queueRows(document).length) {
+      queueRootCache = document.body || document.documentElement;
+      return queueRootCache;
+    }
+    return null;
   }
 
   function prepareQueue() {
@@ -688,7 +718,7 @@
   function queueItems() {
     const root = queueRoot();
     if (!root || !root.isConnected) return null;
-    return Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'))
+    return queueRows(root)
       .map((row) => {
         const data = rowTrackData(row);
         const img = row.querySelector('img');
@@ -702,14 +732,17 @@
       .filter((item) => item.title);
   }
 
-  function queueEndInfo() {
+  function queueVisible() {
+    const root = queueRoot();
+    return !!(root && root.getClientRects && root.getClientRects().length);
+  }
 
-    const selector = '[data-testid="queue-page"], [data-testid="queue-view"]';
-    const root = document.querySelector(selector) || Spgem.scan(selector)[0];
+  function queueEndInfo() {
+    const root = queueRoot();
     if (!root || !root.isConnected) return { ok: false, message: 'Abre la cola de Spotify antes de activar este temporizador.' };
-    const rows = Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'));
+    const rows = queueRows(root);
     if (!rows.length) return { ok: false, message: 'Spotify no muestra canciones para comprobar el final de la cola.' };
-    const rowCountNodes = [root, ...root.querySelectorAll('[aria-rowcount]')];
+    const rowCountNodes = [root, ...Spgem.scan('[aria-rowcount]', root)];
     const totals = rowCountNodes.map((node) => Number(node.getAttribute('aria-rowcount'))).filter((value) => Number.isInteger(value) && value > 0);
     if (!totals.includes(rows.length)) return { ok: false, message: 'No se puede confirmar el final: Spotify no expone la cola completa y su recuento total.' };
     const items = rows.map(rowTrackData);
@@ -725,7 +758,7 @@
       lastKey: last.key,
       lastId: last.id,
       signature: JSON.stringify(items.map((item) => [item.id, item.key])),
-      visible: !!root.getClientRects().length,
+      visible: !!(root.getClientRects && root.getClientRects().length),
     };
   }
 
@@ -2300,6 +2333,7 @@
     toggleQueue,
     prepareQueue,
     queueItems,
+    queueVisible,
     queueEndInfo,
     progressPercent,
     toggleLibrary,

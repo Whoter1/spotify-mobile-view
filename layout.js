@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.14.1';
+  const VERSION = '8.14.2';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -668,50 +668,198 @@
     refreshExplorerRows();
   }
 
-  /* La cola de Spotify en el telefono: tambien se busca dentro de componentes
-   * web y, si Spotify la abre como pagina, por su ruta dedicada. */
+  /* La cola de Spotify en esta version no es una pagina con nombre de prueba:
+   * es el panel derecho (`aside#Desktop_PanelContainer_Id`) y sus filas son
+   * compactas, sin `data-testid`. Antes se buscaba `queue-page`/`queue-view`,
+   * que no existen, asi que la hoja siempre decia que no podia leerla. El
+   * panel se reconoce por su etiqueta accesible ("Cola") y sus filas se leen
+   * de las listas que hay dentro. */
+  const QUEUE_LABELS = /^(cola|queue|fila(?: de reproduccion)?|file d.?attente|warteschlange|wachtrij|coda|kolejka|очередь|队列|キュー|대기열|playback queue)$/i;
   let queueRootCache = null;
   let queueRootCachePath = '';
   let queueRootMissAt = 0;
+  let pinnedQueue = null;
+  let pinnedQueueStyle = null;
+  const queueRowIds = new WeakMap();
+  let queueRowId = 0;
+
+  function textOf(node) {
+    return (node && node.textContent || '').trim().replace(/\s+/g, ' ');
+  }
+
+  function isQueuePanel(node) {
+    if (!node || Spgem.isOwn(node)) return false;
+    if (QUEUE_LABELS.test(Spgem.norm(node.getAttribute('aria-label') || ''))) return true;
+    /* La etiqueta del panel puede seguir siendo la de "Estas escuchando" con
+     * la cola abierta dentro; en ese caso manda el titulo de la seccion. */
+    for (const title of node.querySelectorAll('[data-encore-id="text"], h1, h2, [role="heading"]')) {
+      if (QUEUE_LABELS.test(Spgem.norm(title.textContent))) return true;
+    }
+    return false;
+  }
+
+  function queuePanel() {
+    const byId = document.getElementById('Desktop_PanelContainer_Id');
+    if (isQueuePanel(byId)) return byId;
+    for (const node of Spgem.scan('aside[data-testid="right-sidebar"], [data-testid="right-sidebar"]')) {
+      if (node !== byId && isQueuePanel(node)) return node;
+    }
+    return null;
+  }
+
+  function hasCover(node) {
+    return !!(node && node.querySelector('img, [data-testid*="cover" i], [style*="background-image"]'));
+  }
 
   function queueRows(root) {
-    return root ? Spgem.scan('[data-testid="tracklist-row"]', root) : [];
+    if (!root) return [];
+    const rows = [];
+    const seen = new Set();
+    const add = (node) => {
+      if (!node || node.nodeType !== 1 || seen.has(node) || Spgem.isOwn(node)) return;
+      seen.add(node);
+      rows.push(node);
+    };
+    for (const selector of ['[data-testid="tracklist-row"]', '[data-testid="track-row"]']) {
+      for (const node of Spgem.scan(selector, root)) add(node);
+    }
+    /* Las filas del panel son hijos directos de una lista y no llevan nombre
+     * de prueba, pero si portada y texto. Si ya hay filas de lista, no se
+     * baja a las listas: dentro de una fila puede haber menus con listas. */
+    if (!rows.length) {
+      const listRows = [];
+      for (const list of Spgem.scan('ul', root)) {
+        for (const child of [...list.children]) {
+          if (hasCover(child) && textOf(child)) listRows.push(child);
+        }
+      }
+      if (listRows.length) {
+        for (const row of listRows) add(row);
+      } else {
+        for (const node of Spgem.scan('[role="row"], [role="listitem"]', root)) {
+          if (hasCover(node)) add(node);
+        }
+      }
+    }
+    /* Si una fila contiene a otra, manda la de dentro: la de fuera suele ser
+     * el contenedor de una seccion y no una cancion. */
+    const kept = rows.filter((row) => !rows.some((other) => other !== row && row.contains(other)));
+    kept.sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+    return kept;
+  }
+
+  function isDurationText(value) {
+    return /^\d{1,3}:\d{2}(?::\d{2})?$/.test(value);
+  }
+
+  /* Datos de una fila de la cola: vale para las filas de lista de siempre y
+   * para las compactas del panel, que no tienen enlace en el titulo. */
+  function queueData(row) {
+    const base = rowTrackData(row);
+    let title = base.title;
+    let artist = base.artist;
+    const links = [...row.querySelectorAll('a[href*="/artist/"]')].map(textOf).filter(Boolean);
+    if (links.length) artist = [...new Set(links)].join(', ');
+    if (!title) {
+      const node = row.querySelector('[dir="auto"]');
+      if (node) title = textOf(node);
+    }
+    if (!title) {
+      const leaves = [];
+      for (const node of row.querySelectorAll('span, div, p')) {
+        if (node.querySelector('span, div, p, img, a, button, svg')) continue;
+        if (node.closest('a[href*="/artist/"]') || node.closest('button')) continue;
+        const value = textOf(node);
+        if (!value || value.length < 2 || value.length > 120) continue;
+        if (isDurationText(value) || /^(e|x|explicit|explícito|•|\+|\d{1,4})$/i.test(value)) continue;
+        leaves.push(value);
+      }
+      if (leaves.length) {
+        title = leaves[0];
+        if (!artist && leaves.length > 1) artist = leaves[1];
+      }
+    }
+    if (!title) return { row, id: '', token: 0, title: '', artist, seconds: null, key: '' };
+    let seconds = base.seconds;
+    if (seconds === null) {
+      const found = (row.textContent || '').match(/\b\d{1,3}:\d{2}(?::\d{2})?\b/g);
+      if (found && found.length) seconds = durationSeconds(found[found.length - 1]);
+    }
+    let id = base.id;
+    if (!id) {
+      const match = /(?:spotify:track:|\/track\/)([A-Za-z0-9]+)/.exec(
+        [row.id, row.getAttribute('data-uri'), row.getAttribute('data-testid')].filter(Boolean).join(' ')
+      );
+      if (match) id = match[1];
+    }
+    let token = queueRowIds.get(row);
+    if (!token) { token = ++queueRowId; queueRowIds.set(row, token); }
+    return { row, id, token, title, artist, seconds, key: title + '\n' + artist };
   }
 
   function queueRoot() {
     const path = window.location.pathname;
-    if (queueRootCache && queueRootCachePath === path && queueRootCache.isConnected) return queueRootCache;
+    if (queueRootCache && queueRootCachePath === path && queueRootCache.isConnected && isQueuePanel(queueRootCache)) return queueRootCache;
     if (queueRootCachePath === path && Date.now() - queueRootMissAt < 1500) return null;
     queueRootCache = null;
     queueRootCachePath = path;
     queueRootMissAt = Date.now();
 
-    const selector = '[data-testid="queue-page"], [data-testid="queue-view"]';
-    const root = Spgem.scan(selector)[0];
-    if (root) {
-      queueRootCache = root;
-      return root;
-    }
-
-    for (const panel of Spgem.scan('[data-testid*="queue-panel" i]')) {
-      if (!queueRows(panel).length) continue;
+    const panel = queuePanel();
+    if (panel) {
       queueRootCache = panel;
       return panel;
     }
-
-    if (/(?:^|\/)queue\/?$/.test(path) && queueRows(document).length) {
-      queueRootCache = document.body || document.documentElement;
-      return queueRootCache;
+    /* En la version movil la cola si es una pagina: /queue o
+     * /nowplaying/queue, con filas `track-row`. */
+    if (/(?:^|\/)(?:nowplaying\/)?queue\/?$/.test(path)) {
+      const rows = queueRows(document);
+      if (rows.length) {
+        queueRootCache = document.body || document.documentElement;
+        return queueRootCache;
+      }
     }
     return null;
   }
 
   function prepareQueue() {
-    if (queueRoot()) return true;
+    const panel = queuePanel();
+    if (panel) return true;
     const button = extraControl('queue');
     if (!button) return false;
     if (button.getAttribute('aria-pressed') !== 'true') button.click();
     return true;
+  }
+
+  /* Mientras la hoja de la cola esta abierta, el panel de Spotify se queda
+   * montado y con alto real, pero fuera de la pantalla: asi Spotify dibuja sus
+   * filas (la lista es virtual). Si se dejara `display:none` no habria filas
+   * que leer. */
+  function pinQueuePanel(node) {
+    if (!node || pinnedQueue === node) return;
+    unpinQueuePanel();
+    pinnedQueue = node;
+    pinnedQueueStyle = node.getAttribute('style');
+    const set = (name, value) => node.style.setProperty(name, value, 'important');
+    set('display', 'flex');
+    set('position', 'fixed');
+    set('left', '-20000px');
+    set('top', '0');
+    set('width', '392px');
+    set('height', '100vh');
+    set('max-height', 'none');
+    set('opacity', '0');
+    set('pointer-events', 'none');
+    set('visibility', 'visible');
+    set('z-index', '0');
+  }
+
+  function unpinQueuePanel() {
+    if (!pinnedQueue) return;
+    if (pinnedQueueStyle === null) pinnedQueue.removeAttribute('style');
+    else pinnedQueue.setAttribute('style', pinnedQueueStyle);
+    pinnedQueue = null;
+    pinnedQueueStyle = null;
   }
 
   /* Lista de la cola tal como la tiene Spotify, o null si no se puede leer. */
@@ -720,21 +868,26 @@
     if (!root || !root.isConnected) return null;
     return queueRows(root)
       .map((row) => {
-        const data = rowTrackData(row);
+        const data = queueData(row);
         const img = row.querySelector('img');
+        let cover = img ? img.currentSrc || img.src || '' : '';
+        if (!cover) {
+          const art = row.querySelector('[style*="background-image"]');
+          const match = art ? /url\(["']?(.*?)["']?\)/.exec(art.getAttribute('style') || '') : null;
+          if (match) cover = match[1];
+        }
         return {
           title: data.title,
           artist: data.artist,
           seconds: data.seconds,
-          cover: img ? img.currentSrc || img.src || '' : '',
+          cover,
         };
       })
       .filter((item) => item.title);
   }
 
   function queueVisible() {
-    const root = queueRoot();
-    return !!(root && root.getClientRects && root.getClientRects().length);
+    return !!queueRoot();
   }
 
   function queueEndInfo() {
@@ -745,7 +898,7 @@
     const rowCountNodes = [root, ...Spgem.scan('[aria-rowcount]', root)];
     const totals = rowCountNodes.map((node) => Number(node.getAttribute('aria-rowcount'))).filter((value) => Number.isInteger(value) && value > 0);
     if (!totals.includes(rows.length)) return { ok: false, message: 'No se puede confirmar el final: Spotify no expone la cola completa y su recuento total.' };
-    const items = rows.map(rowTrackData);
+    const items = rows.map(queueData);
     const last = items[items.length - 1];
     if (!last.title || !last.id) return { ok: false, message: 'No se pudo identificar de forma inequívoca la última canción de la cola.' };
     if (items.slice(0, -1).some((item) => item.id === last.id)) {
@@ -758,7 +911,7 @@
       lastKey: last.key,
       lastId: last.id,
       signature: JSON.stringify(items.map((item) => [item.id, item.key])),
-      visible: !!(root.getClientRects && root.getClientRects().length),
+      visible: true,
     };
   }
 
@@ -1147,7 +1300,9 @@
    * enciende mientras la cola esta a la vista, para no tener que adivinar si
    * esta abierta. */
   function queueShown() {
-    return HTML.getAttribute('data-spgem-right') === 'open' || (!!Spgem.ui && Spgem.ui.queueOpen());
+    return HTML.getAttribute('data-spgem-right') === 'open' ||
+      HTML.getAttribute('data-spgem-queue') === 'open' ||
+      (!!Spgem.ui && Spgem.ui.queueOpen());
   }
 
   function paintQueueButton() {
@@ -1169,6 +1324,7 @@
   function toggleQueue() {
     if (queueShown()) {
       HTML.removeAttribute('data-spgem-right');
+      HTML.removeAttribute('data-spgem-queue');
       if (Spgem.ui) Spgem.ui.closeQueue();
       paintQueueButton();
       return false;
@@ -1863,6 +2019,15 @@
     }
     lines.push('Tinte: ' + getComputedStyle(HTML).getPropertyValue('--spgem-tint').trim());
     lines.push('Boton de reproducir: ' + (Spgem.playButton() ? 'encontrado' : 'NO ENCONTRADO'));
+    const queueButton = extraControl('queue');
+    const queueRootNode = queuePanel();
+    const queueSide = document.getElementById('Desktop_PanelContainer_Id');
+    lines.push(
+      'Cola: boton ' + (queueButton ? 'si' : 'NO') +
+        (queueButton ? ' (pulsado ' + (queueButton.getAttribute('aria-pressed') === 'true' ? 'si' : 'no') + ')' : '') +
+        ' | panel ' + (queueRootNode ? (queueRootNode.getAttribute('aria-label') || 'sin etiqueta') + ', ' + queueRows(queueRootNode).length + ' filas' : 'NO') +
+        ' | aside ' + (queueSide ? (queueSide.getAttribute('aria-label') || 'sin etiqueta') : 'NO')
+    );
     const field = searchInput();
     lines.push(
       'Buscador: campo ' +
@@ -2234,16 +2399,20 @@
   }
 
   function openQueue() {
-    const button = extraControl('queue');
-    if (!button) return false;
-    const pressed = button.getAttribute('aria-pressed') === 'true';
-    if (!pressed) button.click();
-    if (isMobileView()) {
-      if (!livePart('right')) refresh();
-      HTML.setAttribute('data-spgem-right', 'open');
-      HTML.removeAttribute('data-spgem-library');
-      paintQueueButton();
-    }
+    /* Abrir la cola es abrir la hoja de la extension; el panel de Spotify se
+     * abre detras, fuera de la pantalla, para poder leer sus filas. */
+    if (Spgem.ui && Spgem.ui.openQueue) return Spgem.ui.openQueue();
+    return prepareQueue();
+  }
+
+  /* Ultimo recurso: si la hoja no puede leer las filas, se cierra y se abre
+   * el panel de cola de Spotify como cajon de la extension. */
+  function showQueueDrawer() {
+    if (Spgem.ui) Spgem.ui.closeQueue();
+    if (!livePart('right')) refresh();
+    HTML.setAttribute('data-spgem-right', 'open');
+    HTML.removeAttribute('data-spgem-library');
+    paintQueueButton();
     return true;
   }
 
@@ -2330,8 +2499,12 @@
     seek,
     toggleRight,
     openQueue,
+    showQueueDrawer,
     toggleQueue,
     prepareQueue,
+    queuePanel,
+    pinQueuePanel,
+    unpinQueuePanel,
     queueItems,
     queueVisible,
     queueEndInfo,

@@ -1,5 +1,28 @@
 # Handoff: Spotify Mobile View — contexto para el siguiente chat
 
+## 8.14.2: por que la hoja de cola salia vacia (sin verificar en Orion)
+Revision del JavaScript real que sirve Spotify (no de la pagina con sesion):
+- En escritorio la cola **no es una pagina**: es el panel derecho
+  `aside#Desktop_PanelContainer_Id` (sin `data-testid`), con etiqueta
+  accesible "Cola". El boton del reproductor si es
+  `data-testid="control-button-queue"`.
+- `queue-view` solo existe como clave de `localStorage`; `queue-page` y
+  `queue-panel` no existen. Las filas del panel son compactas (`li` con
+  portada y texto) y **no** llevan `data-testid="tracklist-row"`.
+- Por eso `queueRoot()` devolvia `null` y la hoja decia que Spotify no
+  exponia la cola, aunque el panel estuviera abierto detras.
+- Arreglo: `queuePanel()` reconoce el `aside` por su id/etiqueta/titulo;
+  `queueRows()` lee los hijos de sus listas; `queueData()` saca titulo,
+  artista, portada y duracion de esas filas; `pinQueuePanel()` deja el panel
+  montado fuera de la pantalla y con alto real mientras la hoja esta abierta,
+  para que la lista virtual dibuje sus filas; `showQueueDrawer()` es el
+  ultimo recurso ("Ver la cola en Spotify") y abre el panel como cajon.
+- `dom.js` detecta el panel derecho por su id; antes solo conocia
+  `data-testid="right-sidebar"`, que tampoco existe.
+- El Informe tiene una linea `Cola: boton ... | panel ... | aside ...` para
+  diagnosticar si el panel o el boton cambian de nombre.
+- Version 8.14.2 en manifiesto, `layout.js`, `style.css` y README.
+
 ## 8.13.0: la cola a un toque desde la capsula (sin verificar en Orion)
 Pedido del usuario: en la app del telefono la cola de Spotify no aparece por
 ningun sitio comodo, mientras que en escritorio si. La cola ya existia en el

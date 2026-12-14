@@ -250,6 +250,12 @@
       const byId = document.getElementById('main-view');
       if (byId && !Spgem.isOwn(byId)) parts.main = byId;
     }
+    /* El panel derecho (cola y vista "Estas escuchando") tampoco lleva
+     * `data-testid`: es un `aside` con id fijo. */
+    if (!parts.right) {
+      const byId = document.getElementById('Desktop_PanelContainer_Id');
+      if (byId && !Spgem.isOwn(byId)) parts.right = byId;
+    }
 
     const seeds = Object.values(parts).filter(Boolean);
     let root = gridRoot(seeds);

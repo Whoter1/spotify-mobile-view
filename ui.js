@@ -332,7 +332,7 @@
     if (!layout || !layout.queueVisible || !layout.queueVisible()) return 'Abre la cola de Spotify para leer las canciones visibles.';
     const items = layout.queueItems ? layout.queueItems() : null;
     if (!items) return 'No se pueden leer canciones de la cola en esta vista.';
-    if (!items.length) return 'No se pueden leer canciones de la cola en esta vista.';
+    if (!items.length) return 'La cola de Spotify está vacía o aún no cargó las canciones.';
     let seconds = 0;
     let count = 0;
     for (const item of items) {
@@ -399,6 +399,11 @@
       nodes.queueStatus = null;
       nodes.localPanel = null;
     }
+    if (id === QUEUE_SHEET) {
+      document.documentElement.removeAttribute('data-spgem-queue');
+      if (Spgem.layout && Spgem.layout.unpinQueuePanel) Spgem.layout.unpinQueuePanel();
+      nodes.queueSig = '';
+    }
   }
 
   ui.closePlayer = () => close('spgem-sheet-player');
@@ -406,6 +411,7 @@
   ui.closeAll = () => {
     close('spgem-sheet-settings');
     close('spgem-sheet-player');
+    close(QUEUE_SHEET);
   };
 
   function iconButton(name, label, onClick, extraClass) {
@@ -796,8 +802,12 @@
 
   ui.openQueue = () => {
     if (!nodes.queue) nodes.queue = makeSheet(QUEUE_SHEET);
-    /* Pide a Spotify que tenga su cola montada; si no hay boton, la hoja lo dice. */
+    /* Abre el panel de cola de Spotify; se deja fuera de la pantalla y con
+     * alto real para que dibuje sus filas, que son virtuales. */
+    document.documentElement.setAttribute('data-spgem-queue', 'open');
     if (Spgem.layout && Spgem.layout.prepareQueue) Spgem.layout.prepareQueue();
+    const panel = Spgem.layout && Spgem.layout.queuePanel ? Spgem.layout.queuePanel() : null;
+    if (panel && Spgem.layout && Spgem.layout.pinQueuePanel) Spgem.layout.pinQueuePanel(panel);
     queueAskedAt = Date.now();
     nodes.queueSig = '';
     open(QUEUE_SHEET);
@@ -807,6 +817,10 @@
 
   ui.closeQueue = () => {
     if (queueOpen()) close(QUEUE_SHEET);
+    else {
+      document.documentElement.removeAttribute('data-spgem-queue');
+      if (Spgem.layout && Spgem.layout.unpinQueuePanel) Spgem.layout.unpinQueuePanel();
+    }
   };
 
   function queueRow(item, now) {
@@ -820,10 +834,23 @@
     ]);
   }
 
+  function queueFallback() {
+    const button = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide', text: 'Ver la cola en Spotify' });
+    button.addEventListener('click', () => {
+      if (Spgem.layout && Spgem.layout.showQueueDrawer) Spgem.layout.showQueueDrawer();
+    });
+    return button;
+  }
+
   /* Se llama en cada latido: solo se redibuja si la cola o la cancion cambian,
    * para no perder el sitio donde se estaba desplazando. */
   function paintQueue() {
     if (!queueOpen() || !nodes.queue) return;
+    /* El panel de Spotify se queda montado fuera de la pantalla mientras la
+     * hoja esta abierta: sin alto no dibuja sus filas virtuales. */
+    const panel = Spgem.layout && Spgem.layout.queuePanel ? Spgem.layout.queuePanel() : null;
+    if (panel && Spgem.layout && Spgem.layout.pinQueuePanel) Spgem.layout.pinQueuePanel(panel);
+    else if (Spgem.layout && Spgem.layout.unpinQueuePanel) Spgem.layout.unpinQueuePanel();
     const items = Spgem.layout && Spgem.layout.queueItems ? Spgem.layout.queueItems() : null;
     const waiting = Date.now() - queueAskedAt < 4000;
     const current = currentTrack();
@@ -846,13 +873,15 @@
           class: 'spgem-note',
           text: waiting
             ? 'Abriendo la cola de Spotify…'
-            : 'Spotify no expone su lista de cola en esta vista. Abre «Cola» en el reproductor de Spotify y vuelve a intentarlo.',
+            : 'No se pudo leer la cola. Ábrela con el botón «Cola» del reproductor y vuelve a intentarlo.',
         })
       );
+      if (!waiting) card.appendChild(queueFallback());
       return;
     }
     if (!items.length) {
-      card.appendChild(el('div', { class: 'spgem-note', text: 'La cola de Spotify está vacía ahora mismo.' }));
+      card.appendChild(el('div', { class: 'spgem-note', text: 'La cola de Spotify está vacía o aún no cargó las canciones.' }));
+      card.appendChild(queueFallback());
       return;
     }
     const first = items[0];
@@ -872,6 +901,7 @@
         text: 'Solo lectura: refleja la cola de Spotify. Si Spotify no ha cargado la lista entera, aquí sale solo lo cargado.',
       })
     );
+    card.appendChild(queueFallback());
   }
 
 

@@ -1,5 +1,31 @@
 # Handoff: Spotify Mobile View — contexto para el siguiente chat
 
+## 8.14.6: por que «Siguiente» salia encima de «Tus me gusta» (sin verificar)
+Quejas del usuario, en orden: las filas con «Siguiente» del explorador seguian
+saliendo arriba de la cabecera de la lista aunque 8.14.4 quitara el
+`position: sticky` y 8.14.5 lo pusiera antes de la lista.
+
+- Causa 1: `playlist-tracklist` (lo que se tomaba por «la lista») **envuelve
+  tambien la cabecera** con la caratula y el titulo. Poner el panel «antes de
+  la lista» lo dejaba por encima de «Tus me gusta».
+  Arreglo: `explorerHeader()` (caratula `cover-art-image` o el `h1`) y
+  `explorerHeaderBlock()`, que sube hasta el bloque de la cabecera sin la
+  lista dentro; el panel se inserta **detras** de ese bloque.
+- Causa 2: la cabecera puede pintarse despues de la primera vuelta.
+  Arreglo: `keepExplorerBelowHeader()` mide y, si el panel quedo arriba, lo
+  vuelve a poner detras del bloque. Corre en cada latido y no toca nada si ya
+  esta bien.
+- Causa 3: al actualizar la extension sin recargar Spotify, la vuelta anterior
+  sigue viva y su `syncExplorer` vuelve a poner **su** panel (encima). Con dos
+  versiones en la misma pagina habia dos paneles: el viejo arriba, el nuevo
+  abajo.
+  Arreglo: `clearLeftovers()` al arrancar (capsula, rueda, panel y hojas) y
+  `dropForeignExplorer()` en cada latido (quita el panel que no es de esta
+  vuelta).
+- Version 8.14.6 en manifiesto, `layout.js`, `style.css` y README.
+- Sin verificar: hace falta una sesion real de Spotify en Orion para confirmar
+  que «Siguiente» queda debajo de «Tus me gusta».
+
 ## 8.14.2: por que la hoja de cola salia vacia (sin verificar en Orion)
 Revision del JavaScript real que sirve Spotify (no de la pagina con sesion):
 - En escritorio la cola **no es una pagina**: es el panel derecho

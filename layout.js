@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.14.5';
+  const VERSION = '8.14.6';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -656,17 +656,85 @@
     }
   }
 
+  /* La cabecera de la lista: la caratula y el titulo grande («Tus me gusta»).
+   * Se busca por su nombre de prueba y, si Spotify lo cambia, por el `h1` que
+   * dibuja en la misma zona. */
+  function explorerHeader(scroller) {
+    const cover = scroller.querySelector('[data-testid="cover-art-image"]');
+    if (cover) return cover;
+    return scroller.querySelector('h1');
+  }
+
+  /* El bloque entero de la cabecera: el ancestro mas alto que ya no lleva
+   * dentro la lista de canciones. Con la cabecera al lado de la lista, el
+   * bloque es ella y el panel queda entre las dos. Con la lista DENTRO de la
+   * seccion de la cabecera (`playlist-tracklist` envuelve la caratula y el
+   * titulo), el bloque se para justo antes de las filas. Antes se ponia
+   * siempre antes de esa seccion, asi que las filas con «Siguiente» salian
+   * encima de «Tus me gusta»: era el fallo que seguia saliendo. */
+  function explorerHeaderBlock(header, scroller, tracklist) {
+    let block = header;
+    while (block.parentElement && block.parentElement !== scroller) {
+      const parent = block.parentElement;
+      if (parent === tracklist) break;
+      if (tracklist && parent.contains(tracklist)) break;
+      block = parent;
+    }
+    return block;
+  }
+
   function explorerPlacement(scroller) {
     const tracklist = scroller.querySelector('[data-testid="playlist-tracklist"], [data-testid="tracklist"]');
+    /* Primero se ancla en la cabecera: el explorador va detras de ella, nunca
+     * antes. La barra de acciones sirve de ancla igual, porque vive en la
+     * misma cabecera. */
+    const header = explorerHeader(scroller) ||
+      scroller.querySelector('[data-testid="playlist-toolbar"], [data-testid="action-bar-row"]');
+    if (header) {
+      const block = explorerHeaderBlock(header, scroller, tracklist);
+      if (block && block.parentElement) return { parent: block.parentElement, before: block.nextElementSibling };
+    }
     if (tracklist && tracklist.parentElement) return { parent: tracklist.parentElement, before: tracklist };
-
-    const toolbar = scroller.querySelector('[data-testid="playlist-toolbar"], [data-testid="action-bar-row"]');
-    if (toolbar && toolbar.parentElement) return { parent: toolbar.parentElement, before: toolbar };
-
-    const header = scroller.querySelector('[data-testid="entity-header"]');
-    if (header && header.parentElement) return { parent: header.parentElement, before: header.nextElementSibling };
-
     return { parent: scroller, before: null };
+  }
+
+  /* Comprobacion medida: la cabecera siempre queda arriba del explorador. Si
+   * Spotify dibuja la cabecera despues de la primera vuelta y el panel queda
+   * encima, se vuelve a colocar detras de ella. Solo actua cuando la medida
+   * dice que esta mal, asi que no mueve nada cuando ya esta bien. */
+  function keepExplorerBelowHeader(scroller) {
+    if (!explorer.wrap || !explorer.wrap.parentElement) return;
+    const header = explorerHeader(scroller);
+    if (!header || !header.isConnected) return;
+    const head = header.getBoundingClientRect();
+    const panel = explorer.wrap.getBoundingClientRect();
+    if (head.height <= 0 || panel.height <= 0) return;
+    if (panel.top >= head.bottom - 1) return;
+    const tracklist = scroller.querySelector('[data-testid="playlist-tracklist"], [data-testid="tracklist"]');
+    const block = explorerHeaderBlock(header, scroller, tracklist);
+    if (!block || !block.parentElement) return;
+    /* Si el panel quedo DENTRO del bloque de la cabecera tambien se saca: se
+     * vuelve a insertar detras. Lo unico que no se toca es el bloque mismo. */
+    if (block === explorer.wrap) return;
+    if (block.nextElementSibling === explorer.wrap) return;
+    block.parentElement.insertBefore(explorer.wrap, block.nextElementSibling);
+  }
+
+  /* Al actualizar la extension sin recargar Spotify, la vuelta anterior se
+   * queda viva en la misma pagina: su capsula se apila bajo esta y su panel se
+   * sigue poniendo encima de la lista aunque esta version lo ponga bien. El
+   * arranque se lleva sus piezas y en cada latido se quita el panel que no sea
+   * de esta vuelta. */
+  function clearLeftovers() {
+    for (const node of document.querySelectorAll('#spgem-pill, #spgem-gear, #spgem-warn, #spgem-explorer, .spgem-sheet')) {
+      if (node.parentElement) node.remove();
+    }
+  }
+
+  function dropForeignExplorer() {
+    for (const node of document.querySelectorAll('#spgem-explorer')) {
+      if (node !== explorer.wrap && node.parentElement) node.remove();
+    }
   }
 
   function syncExplorer() {
@@ -675,6 +743,7 @@
       return;
     }
     buildExplorer();
+    dropForeignExplorer();
     const scroller = mainScroller();
     if (!scroller) return;
     const placement = explorerPlacement(scroller);
@@ -682,6 +751,9 @@
     const placed = explorer.wrap.parentElement === parent &&
       (before === explorer.wrap || (before ? explorer.wrap.nextElementSibling === before : parent.lastElementChild === explorer.wrap));
     if (parent && !placed) parent.insertBefore(explorer.wrap, before);
+    /* La cabecera manda: se comprueba con la medida de la pagina, no con el
+     * marcado, por si Spotify la pinta despues de la primera vuelta. */
+    keepExplorerBelowHeader(scroller);
     refreshExplorerRows();
   }
 
@@ -2503,6 +2575,7 @@
       return;
     }
 
+    clearLeftovers();
     buildPill();
     bindGestures();
     bindPress();

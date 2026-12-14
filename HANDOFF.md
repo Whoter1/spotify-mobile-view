@@ -1,5 +1,10 @@
 # Handoff: Spotify Mobile View — contexto para el siguiente chat
 
+## 8.14.7: credito de autoria
+- El panel del icono muestra «Creada por Whoter» debajo del numero de version.
+- La descripcion de los manifiestos movil y PC incluye la atribucion.
+- Version alineada en `manifest.json`, `layout.js`, `style.css` y README.
+
 ## 8.14.6: por que «Siguiente» salia encima de «Tus me gusta» (sin verificar)
 Quejas del usuario, en orden: las filas con «Siguiente» del explorador seguian
 saliendo arriba de la cabecera de la lista aunque 8.14.4 quitara el

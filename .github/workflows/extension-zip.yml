@@ -125,7 +125,7 @@ jobs:
           manifiesto = pathlib.Path("pc/manifest.json")
           datos = json.loads(manifiesto.read_text(encoding="utf-8"))
           datos["name"] = "Spotify Glass (PC)"
-          datos["description"] = "Cristal liquido sobre la version de escritorio de Spotify Web."
+          datos["description"] = "Cristal liquido sobre la version de escritorio de Spotify Web. Creada por Whoter."
           if "action" in datos:
               datos["action"]["default_title"] = "Spotify Glass (PC)"
           manifiesto.write_text(

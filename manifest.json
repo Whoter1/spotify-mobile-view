@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Spotify Mobile View",
-  "version": "8.14.6",
-  "description": "Interfaz movil de una sola pieza para Spotify Web, con cristal liquido.",
+  "version": "8.14.7",
+  "description": "Interfaz movil de una sola pieza para Spotify Web, con cristal liquido. Creada por Whoter.",
   "homepage_url": "https://open.spotify.com",
   "action": {
     "default_popup": "panel.html",

@@ -1,5 +1,84 @@
 # Handoff: Spotify Mobile View — contexto para el siguiente chat
 
+## 8.14.7: credito de autoria
+- El panel del icono muestra «Creada por Whoter» debajo del numero de version.
+- La descripcion de los manifiestos movil y PC incluye la atribucion.
+- Version alineada en `manifest.json`, `layout.js`, `style.css` y README.
+
+## 8.14.6: por que «Siguiente» salia encima de «Tus me gusta» (sin verificar)
+Quejas del usuario, en orden: las filas con «Siguiente» del explorador seguian
+saliendo arriba de la cabecera de la lista aunque 8.14.4 quitara el
+`position: sticky` y 8.14.5 lo pusiera antes de la lista.
+
+- Causa 1: `playlist-tracklist` (lo que se tomaba por «la lista») **envuelve
+  tambien la cabecera** con la caratula y el titulo. Poner el panel «antes de
+  la lista» lo dejaba por encima de «Tus me gusta».
+  Arreglo: `explorerHeader()` (caratula `cover-art-image` o el `h1`) y
+  `explorerHeaderBlock()`, que sube hasta el bloque de la cabecera sin la
+  lista dentro; el panel se inserta **detras** de ese bloque.
+- Causa 2: la cabecera puede pintarse despues de la primera vuelta.
+  Arreglo: `keepExplorerBelowHeader()` mide y, si el panel quedo arriba, lo
+  vuelve a poner detras del bloque. Corre en cada latido y no toca nada si ya
+  esta bien.
+- Causa 3: al actualizar la extension sin recargar Spotify, la vuelta anterior
+  sigue viva y su `syncExplorer` vuelve a poner **su** panel (encima). Con dos
+  versiones en la misma pagina habia dos paneles: el viejo arriba, el nuevo
+  abajo.
+  Arreglo: `clearLeftovers()` al arrancar (capsula, rueda, panel y hojas) y
+  `dropForeignExplorer()` en cada latido (quita el panel que no es de esta
+  vuelta).
+- Version 8.14.6 en manifiesto, `layout.js`, `style.css` y README.
+- Sin verificar: hace falta una sesion real de Spotify en Orion para confirmar
+  que «Siguiente» queda debajo de «Tus me gusta».
+
+## 8.14.2: por que la hoja de cola salia vacia (sin verificar en Orion)
+Revision del JavaScript real que sirve Spotify (no de la pagina con sesion):
+- En escritorio la cola **no es una pagina**: es el panel derecho
+  `aside#Desktop_PanelContainer_Id` (sin `data-testid`), con etiqueta
+  accesible "Cola". El boton del reproductor si es
+  `data-testid="control-button-queue"`.
+- `queue-view` solo existe como clave de `localStorage`; `queue-page` y
+  `queue-panel` no existen. Las filas del panel son compactas (`li` con
+  portada y texto) y **no** llevan `data-testid="tracklist-row"`.
+- Por eso `queueRoot()` devolvia `null` y la hoja decia que Spotify no
+  exponia la cola, aunque el panel estuviera abierto detras.
+- Arreglo: `queuePanel()` reconoce el `aside` por su id/etiqueta/titulo;
+  `queueRows()` lee los hijos de sus listas; `queueData()` saca titulo,
+  artista, portada y duracion de esas filas; `pinQueuePanel()` deja el panel
+  montado fuera de la pantalla y con alto real mientras la hoja esta abierta,
+  para que la lista virtual dibuje sus filas; `showQueueDrawer()` es el
+  ultimo recurso ("Ver la cola en Spotify") y abre el panel como cajon.
+- `dom.js` detecta el panel derecho por su id; antes solo conocia
+  `data-testid="right-sidebar"`, que tampoco existe.
+- El Informe tiene una linea `Cola: boton ... | panel ... | aside ...` para
+  diagnosticar si el panel o el boton cambian de nombre.
+- Version 8.14.2 en manifiesto, `layout.js`, `style.css` y README.
+
+## 8.13.0: la cola a un toque desde la capsula (sin verificar en Orion)
+Pedido del usuario: en la app del telefono la cola de Spotify no aparece por
+ningun sitio comodo, mientras que en escritorio si. La cola ya existia en el
+codigo (`toggleRight`, cajon `data-spgem-right`) pero solo se alcanzaba desde la
+hoja del reproductor completo, dos toques y medio.
+
+- `dom.js`: icono nuevo `queue` en `ICONS` (tres lineas + triangulo relleno; el
+  triangulo va con `fill="currentColor" stroke="none"` porque a 20 px el
+  contorno se cierra).
+- `layout.js`: `paintQueueButton()` deja `aria-pressed` y la etiqueta al dia, y
+  `toggleQueue()` abre o cierra. `openQueue()` pulsa antes el boton de cola de
+  Spotify; si Spotify no lo dibujo, cae a `toggleRight()`, que abre el cajon
+  derecho. El boton es `#spgem-queue` en `#spgem-controls`, entre *siguiente* y
+  la rueda, y queda en `app.refs.queue`. `paintQueueButton()` tambien se llama
+  desde `toggleRight`, `openQueue`, `closeDrawers` y el latido.
+- `style.css`: bloque del disco de vidrio (36 px, desenfoque de 9 px, filo
+  interior) y su estado encendido con `rgba(var(--spgem-tint), …)`, mas la
+  variante AMOLED y el tamano reducido en horizontal.
+- `icons/`: los SVG del icono (`cola-reposo`, `cola-abierta`, `cola-contador`
+  y `cola-glifo`, este ultimo con `currentColor`). Nuevo flujo
+  `iconos-png.yml`: convierte cada SVG a PNG de 512, 128 y 64 px con librsvg,
+  revisa firma y tamano, y los commitea en `icons/png/` y los deja como
+  artefacto de la ejecucion. No toca `extension-zip.yml` ni los ZIP.
+- Version 8.13.0 en `manifest.json`, `layout.js`, `style.css` y `README.md`.
+
 ## El repositorio es privado, y eso no es un fallo
 `Whoter1/spotify-mobile-view` es privado a proposito. Consecuencia que costo una
 tarde entender: los enlaces de descarga

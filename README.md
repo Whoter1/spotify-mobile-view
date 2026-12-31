@@ -1,4 +1,4 @@
-# Spotify Mobile View 8.12.0
+# Spotify Mobile View 8.15.0
 
 Extension para Orion que trabaja sobre la version de **escritorio** de Spotify
 y la presenta como una app de telefono, con cristal liquido. No cambia la
@@ -61,6 +61,13 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
 - Capsula flotante abajo con la cancion, los controles y el progreso. Los
   botones de anterior, reproducir y siguiente pulsan los de Spotify, asi que la
   musica sigue sonando por el reproductor de Spotify.
+- **Cola a un toque**: el disco de vidrio entre *siguiente* y la rueda abre
+  una hoja de lectura con la cola de Spotify. La hoja lee el panel derecho de
+  Spotify (que se mantiene montado fuera de la pantalla) y muestra *Sonando
+  ahora* y *A continuación* en el cristal de la extension, sin pasar por el
+  reproductor completo. Se enciende con el tinte de la portada mientras la cola
+  esta abierta, y el mismo boton la cierra. Es el sitio donde la app del
+  telefono la esconde.
 - Tres pestanas: Inicio, Buscar y Biblioteca, con una lente de vidrio que se
   desliza bajo la que esta activa.
 - Gestos en la capsula: deslizarla a los lados cambia de pestana, hacia arriba
@@ -77,10 +84,11 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
 - Horizontal: con el telefono de lado la capsula se pone en una fila con el
   reproductor y las pestanas en solo iconos, para no comerse el poco alto.
   Tambien se recorta la barra de arriba.
-- Biblioteca y cola se abren como cajon a pantalla completa. Si Spotify tiene
-  la biblioteca en modo carril (solo iconos), la extension le pide abrirla para
-  que se lean los nombres y tocar una lista la abra en vez de reproducirla. Al
-  abrir una lista desde el cajon, el cajon se cierra solo y deja ver la pagina.
+- La biblioteca se abre como cajon a pantalla completa; la cola, en la hoja de
+  lectura del boton de cola. Si Spotify tiene la biblioteca en modo carril (solo
+  iconos), la extension le pide abrirla para que se lean los nombres y tocar una
+  lista la abra en vez de reproducirla. Al abrir una lista desde el cajon, el
+  cajon se cierra solo y deja ver la pagina.
 - La biblioteca se toma como la columna de la lista, nunca como la aplicacion
   entera: si la subida desde su pie llegara a un contenedor que ya envuelve al
   contenido o al reproductor, se queda en el nivel anterior.
@@ -295,6 +303,8 @@ siguientes. Los cuatro grupos (**Presets**, **Apariencia**, **Diseno**,
 - `ui.js`: hojas de ajustes, informe y reproductor completo.
 - `panel.html` y `panel.js`: panel que abre el icono de Orion.
 - `icon.svg`: el logo, dibujado a mano; el flujo lo convierte a PNG.
+- `icons/`: el icono de la cola en sus tres estados, en SVG. El flujo
+  `iconos-png.yml` saca de cada uno PNG de 512, 128 y 64 px en `icons/png/`.
 - `layout.js`: marcado de las piezas, barra propia, tinte de la portada y
   sincronizacion con el reproductor de Spotify.
 - `content.js`: arranque y puente con el panel.

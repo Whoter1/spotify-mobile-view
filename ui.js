@@ -509,11 +509,17 @@
     'justify-content:center;padding:10px 10px calc(10px + env(safe-area-inset-bottom, 0px));';
   const CARD_STYLE =
     'width:100%;max-width:520px;max-height:84vh;overflow:auto;-webkit-overflow-scrolling:touch;';
+  const QUEUE_SHEET = 'spgem-sheet-queue';
 
-  /* La hoja de ajustes es la unica que necesita cabecera fija: se le pone un
-   * alto que siempre cabe en la pantalla, contando el relleno de la hoja. */
+  /* Ajustes y cola conservan la cabecera fuera de su zona desplazable. La cola
+   * respeta ademas los margenes seguros del iPhone y la Dynamic Island. */
   const SETTINGS_CARD_STYLE =
     'width:100%;max-width:520px;max-height:calc(100dvh - 20px);' +
+    'display:flex;flex-direction:column;overflow:hidden;';
+  const QUEUE_CARD_STYLE =
+    'width:100%;max-width:520px;' +
+    'max-height:calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);' +
+    'max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);' +
     'display:flex;flex-direction:column;overflow:hidden;';
 
   function makeSheet(id) {
@@ -529,6 +535,7 @@
       'aria-label': isPlayer ? 'Reproductor' : isQueue ? 'Cola de reproducción' : null,
       tabindex: isDialog ? '-1' : null,
     });
+    if (isQueue) wrap.style.paddingTop = 'calc(8px + env(safe-area-inset-top, 0px))';
     /* La de ajustes lleva cabecera fija y cuerpo que baja; las demas, una
      * tarjeta normal que baja entera. Reproductor y cola se reparten con sus
      * propias reglas. */
@@ -608,6 +615,10 @@
       nodes.repeatMessage = null;
       nodes.settingsPreview = null;
       nodes.settingsPreviewLabel = null;
+    }
+    if (id === QUEUE_SHEET) {
+      document.documentElement.removeAttribute('data-spgem-queue');
+      if (Spgem.layout && Spgem.layout.unpinQueuePanel) Spgem.layout.unpinQueuePanel();
     }
   }
 
@@ -1055,7 +1066,7 @@
     playback.appendChild(queueStatus);
     const queueButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Abrir cola' });
     queueButton.addEventListener('click', () => {
-      if (Spgem.layout && Spgem.layout.openQueue()) close('spgem-sheet-settings');
+      if (ui.openQueue()) close('spgem-sheet-settings');
     });
     playback.appendChild(queueButton);
 
@@ -1383,7 +1394,7 @@
 
     if (Spgem.layout) {
       const queue = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide' }, [
-        icon('list', 18),
+        icon('queue', 18),
         el('span', { text: 'Cola' }),
       ]);
       queue.addEventListener('click', () => {
@@ -1489,6 +1500,7 @@
   let queueReturnFocus = null;
   let queueView = null;
   let queueViewToken = 0;
+  let queueAskedAt = 0;
 
   function queueIsOpen() {
     return !!(nodes.queue && nodes.queue.wrap && nodes.queue.wrap.style.display === 'flex');
@@ -1537,9 +1549,14 @@
     ]);
     const list = el('div', { class: 'spgem-queue-list' });
     const listEmpty = el('div', { class: 'spgem-queue-empty', text: 'Cargando la cola de Spotify…' });
+    const fallback = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide', text: 'Ver la cola en Spotify' });
+    fallback.style.display = 'none';
+    fallback.addEventListener('click', () => {
+      if (Spgem.layout && Spgem.layout.showQueueDrawer) Spgem.layout.showQueueDrawer();
+    });
     const actionStatus = el('div', { class: 'spgem-queue-status', 'aria-live': 'polite' });
     const note = el('div', { class: 'spgem-queue-note', text: 'Se muestran las canciones que Spotify ya cargó en la cola.' });
-    const body = el('div', { class: 'spgem-queue-body' }, [nowBox, timerBox, listHead, list, listEmpty, actionStatus, note]);
+    const body = el('div', { class: 'spgem-queue-body' }, [nowBox, timerBox, listHead, list, listEmpty, fallback, actionStatus, note]);
     card.appendChild(header);
     card.appendChild(body);
 
@@ -1566,6 +1583,7 @@
       listCount,
       list,
       listEmpty,
+      fallback,
       actionStatus,
       signature: '',
     };
@@ -1609,6 +1627,9 @@
   function paintQueue() {
     if (!queueIsOpen() || !Spgem.layout) return;
     const q = nodes.queue;
+    const panel = Spgem.layout.queuePanel ? Spgem.layout.queuePanel() : null;
+    if (panel && Spgem.layout.pinQueuePanel) Spgem.layout.pinQueuePanel(panel);
+    else if (Spgem.layout.unpinQueuePanel) Spgem.layout.unpinQueuePanel();
     const track = currentTrack();
     if (q.art) {
       if (track.cover) {
@@ -1651,11 +1672,14 @@
       ? Spgem.layout.queueSnapshot()
       : { ok: false, visible: false, items: [], message: 'No se puede leer la cola en esta versión.' };
     const items = snap && snap.ok ? snap.items : [];
+    const waiting = !(snap && snap.ok) && Date.now() - queueAskedAt < 4000;
+    if (q.fallback) q.fallback.style.display = (snap && snap.ok) || waiting ? 'none' : 'inline-flex';
     if (q.listCount) q.listCount.textContent = String(items.length);
     if (q.list) q.list.style.display = items.length ? 'flex' : 'none';
     if (q.listEmpty) {
       q.listEmpty.style.display = items.length ? 'none' : 'block';
-      const message = snap && snap.message ? snap.message : 'No hay canciones siguientes en la cola.';
+      let message = snap && snap.message ? snap.message : 'No hay canciones siguientes en la cola.';
+      if (waiting) message = 'Abriendo la cola de Spotify…';
       if (q.listEmpty.textContent !== message) q.listEmpty.textContent = message;
     }
     const signature = items.map((item) => [item.token, item.id, item.title, item.artist, item.seconds, item.cover].join(':')).join('|');
@@ -1677,11 +1701,14 @@
     queueView = captureView();
     queueViewToken += 1;
     nodes.queue.signature = '';
+    queueAskedAt = Date.now();
     if (nodes.queue.actionStatus) nodes.queue.actionStatus.textContent = '';
-    const nativeOpen = Spgem.layout && Spgem.layout.openNativeQueue ? Spgem.layout.openNativeQueue() : false;
-    HTML.setAttribute('data-spgem-queue-ui', 'open');
-    open('spgem-sheet-queue');
-    if (nodes.queue.actionStatus && !nativeOpen) {
+    HTML.setAttribute('data-spgem-queue', 'open');
+    const prepared = Spgem.layout && Spgem.layout.prepareQueue ? Spgem.layout.prepareQueue() : false;
+    const panel = Spgem.layout && Spgem.layout.queuePanel ? Spgem.layout.queuePanel() : null;
+    if (panel && Spgem.layout && Spgem.layout.pinQueuePanel) Spgem.layout.pinQueuePanel(panel);
+    open(QUEUE_SHEET);
+    if (nodes.queue.actionStatus && !prepared) {
       nodes.queue.actionStatus.textContent = 'Spotify no expone el botón de cola en esta vista.';
     }
     paintQueue();
@@ -1716,8 +1743,9 @@
     const wrap = nodes.queue && nodes.queue.wrap;
     if (!wrap || wrap.style.display === 'none') return;
     wrap.style.display = 'none';
+    if (Spgem.layout && Spgem.layout.unpinQueuePanel) Spgem.layout.unpinQueuePanel();
+    HTML.removeAttribute('data-spgem-queue');
     if (Spgem.layout && Spgem.layout.closeNativeQueue) Spgem.layout.closeNativeQueue();
-    HTML.removeAttribute('data-spgem-queue-ui');
     const view = queueView;
     const target = queueReturnFocus;
     const token = queueViewToken;
@@ -1744,6 +1772,7 @@
   }
 
   ui.openQueue = openQueueUi;
+  ui.queueOpen = queueIsOpen;
   ui.toggleQueue = toggleQueue;
   ui.closeQueue = closeQueue;
   ui.paintQueue = paintQueue;

@@ -45,6 +45,10 @@
     down: '<path d="m6.4 9.4 5.6 5.6 5.6-5.6"/>',
     gear: '<circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2 5.5 5.5"/>',
     list: '<path d="M4.5 7h15"/><path d="M4.5 12h15"/><path d="M4.5 17h9"/>',
+    /* La cola: tres lineas (la lista) y un triangulo (lo que viene despues).
+     * El triangulo va relleno porque a 20 px un contorno se cierra y se lee
+     * como una mancha; las lineas finas aguantan el trazo. */
+    queue: '<path d="M3.5 6h13"/><path d="M3.5 11.5h13"/><path d="M3.5 17h8"/><path d="M15.2 14.3v6.4l5.3-3.2z" fill="currentColor" stroke="none"/>',
   };
 
   Spgem.icon = (name, size = 22) => {
@@ -73,16 +77,22 @@
    * fallo de las versiones anteriores, que devolvian una lista vacia. */
   const scan = (selector, scope) => {
     Spgem.stats.scan += 1;
-    const root = scope || document;
     const found = [];
-    if (!root || !root.querySelectorAll) return found;
-    try {
-      found.push(...root.querySelectorAll(selector));
-    } catch (e) {
-      return found;
-    }
-    for (const node of found) {
-      if (node.shadowRoot) found.push(...scan(selector, node.shadowRoot));
+    const pending = [scope || document];
+    const visited = new Set();
+    while (pending.length) {
+      const root = pending.pop();
+      if (!root || visited.has(root) || !root.querySelectorAll) continue;
+      visited.add(root);
+      try {
+        found.push(...root.querySelectorAll(selector));
+      } catch (e) {
+        continue;
+      }
+      if (root.shadowRoot) pending.push(root.shadowRoot);
+      for (const node of root.querySelectorAll('*')) {
+        if (node.shadowRoot) pending.push(node.shadowRoot);
+      }
     }
     return found;
   };
@@ -239,6 +249,12 @@
     if (!parts.main) {
       const byId = document.getElementById('main-view');
       if (byId && !Spgem.isOwn(byId)) parts.main = byId;
+    }
+    /* El panel derecho (cola y vista "Estas escuchando") tampoco lleva
+     * `data-testid`: es un `aside` con id fijo. */
+    if (!parts.right) {
+      const byId = document.getElementById('Desktop_PanelContainer_Id');
+      if (byId && !Spgem.isOwn(byId)) parts.right = byId;
     }
 
     const seeds = Object.values(parts).filter(Boolean);

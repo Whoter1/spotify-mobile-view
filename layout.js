@@ -8,7 +8,7 @@
   const { el, icon } = Spgem;
 
   const CSS_FILE = 'style.css';
-  const VERSION = '8.12.0';
+  const VERSION = '8.15.0';
   /* Nombre de esta publicacion: la de PC se llama distinto en su manifiesto y
    * el informe debe decirlo, para no confundir los dos ZIP. */
   const EXT_NAME = (() => {
@@ -854,6 +854,87 @@
     if (explorer.wrap.parentElement !== scroller) scroller.insertBefore(explorer.wrap, scroller.firstChild);
   }
 
+  /* La cabecera de la lista: la caratula y el titulo grande («Tus me gusta»).
+   * Se busca por su nombre de prueba y, si Spotify lo cambia, por el `h1` que
+   * dibuja en la misma zona. */
+  function explorerHeader(scroller) {
+    const cover = scroller.querySelector('[data-testid="cover-art-image"]');
+    if (cover) return cover;
+    return scroller.querySelector('h1');
+  }
+
+  /* El bloque entero de la cabecera: el ancestro mas alto que ya no lleva
+   * dentro la lista de canciones. Con la cabecera al lado de la lista, el
+   * bloque es ella y el panel queda entre las dos. Con la lista DENTRO de la
+   * seccion de la cabecera (`playlist-tracklist` envuelve la caratula y el
+   * titulo), el bloque se para justo antes de las filas. Antes se ponia
+   * siempre antes de esa seccion, asi que las filas con «Siguiente» salian
+   * encima de «Tus me gusta»: era el fallo que seguia saliendo. */
+  function explorerHeaderBlock(header, scroller, tracklist) {
+    let block = header;
+    while (block.parentElement && block.parentElement !== scroller) {
+      const parent = block.parentElement;
+      if (parent === tracklist) break;
+      if (tracklist && parent.contains(tracklist)) break;
+      block = parent;
+    }
+    return block;
+  }
+
+  function explorerPlacement(scroller) {
+    const tracklist = scroller.querySelector('[data-testid="playlist-tracklist"], [data-testid="tracklist"]');
+    /* Primero se ancla en la cabecera: el explorador va detras de ella, nunca
+     * antes. La barra de acciones sirve de ancla igual, porque vive en la
+     * misma cabecera. */
+    const header = explorerHeader(scroller) ||
+      scroller.querySelector('[data-testid="playlist-toolbar"], [data-testid="action-bar-row"]');
+    if (header) {
+      const block = explorerHeaderBlock(header, scroller, tracklist);
+      if (block && block.parentElement) return { parent: block.parentElement, before: block.nextElementSibling };
+    }
+    if (tracklist && tracklist.parentElement) return { parent: tracklist.parentElement, before: tracklist };
+    return { parent: scroller, before: null };
+  }
+
+  /* Comprobacion medida: la cabecera siempre queda arriba del explorador. Si
+   * Spotify dibuja la cabecera despues de la primera vuelta y el panel queda
+   * encima, se vuelve a colocar detras de ella. Solo actua cuando la medida
+   * dice que esta mal, asi que no mueve nada cuando ya esta bien. */
+  function keepExplorerBelowHeader(scroller) {
+    if (!explorer.wrap || !explorer.wrap.parentElement) return;
+    const header = explorerHeader(scroller);
+    if (!header || !header.isConnected) return;
+    const head = header.getBoundingClientRect();
+    const panel = explorer.wrap.getBoundingClientRect();
+    if (head.height <= 0 || panel.height <= 0) return;
+    if (panel.top >= head.bottom - 1) return;
+    const tracklist = scroller.querySelector('[data-testid="playlist-tracklist"], [data-testid="tracklist"]');
+    const block = explorerHeaderBlock(header, scroller, tracklist);
+    if (!block || !block.parentElement) return;
+    /* Si el panel quedo DENTRO del bloque de la cabecera tambien se saca: se
+     * vuelve a insertar detras. Lo unico que no se toca es el bloque mismo. */
+    if (block === explorer.wrap) return;
+    if (block.nextElementSibling === explorer.wrap) return;
+    block.parentElement.insertBefore(explorer.wrap, block.nextElementSibling);
+  }
+
+  /* Al actualizar la extension sin recargar Spotify, la vuelta anterior se
+   * queda viva en la misma pagina: su capsula se apila bajo esta y su panel se
+   * sigue poniendo encima de la lista aunque esta version lo ponga bien. El
+   * arranque se lleva sus piezas y en cada latido se quita el panel que no sea
+   * de esta vuelta. */
+  function clearLeftovers() {
+    for (const node of document.querySelectorAll('#spgem-pill, #spgem-gear, #spgem-warn, #spgem-explorer, .spgem-sheet')) {
+      if (node.parentElement) node.remove();
+    }
+  }
+
+  function dropForeignExplorer() {
+    for (const node of document.querySelectorAll('#spgem-explorer')) {
+      if (node !== explorer.wrap && node.parentElement) node.remove();
+    }
+  }
+
   function syncExplorer() {
     if ((!isMobileView() && !isDeskView()) || !explorerPage()) {
       if (explorer.wrap && explorer.wrap.parentElement) explorer.wrap.remove();
@@ -864,6 +945,7 @@
       return;
     }
     buildExplorer();
+    dropForeignExplorer();
     HTML.setAttribute(
       'data-spgem-playlist',
       window.location.pathname.replace(/\/+$/, '') === '/collection/tracks' ? 'liked' : 'playlist'
@@ -871,31 +953,261 @@
     const main = app.parts.main;
     if (!main || !main.isConnected) return;
     const scroller = mainScroller() || main;
-    placeExplorer(main, scroller);
+    const placement = explorerPlacement(scroller);
+    const { parent, before } = placement;
+    const placed = explorer.wrap.parentElement === parent &&
+      (before === explorer.wrap || (before ? explorer.wrap.nextElementSibling === before : parent.lastElementChild === explorer.wrap));
+    if (parent && !placed) parent.insertBefore(explorer.wrap, before);
+    /* La cabecera manda: se comprueba con la medida de la pagina, no con el
+     * marcado, por si Spotify la pinta despues de la primera vuelta. */
+    keepExplorerBelowHeader(scroller);
     bindExplorerScroll(scroller);
     refreshExplorerRows();
     updateExplorerCompact();
   }
 
-  function queueRoot() {
-    const selector = '[data-testid="queue-page"], [data-testid="queue-view"]';
-    const direct = document.querySelector(selector);
-    if (direct && !Spgem.isOwn(direct)) return direct;
-    for (const node of Spgem.scan(selector)) {
-      if (!Spgem.isOwn(node)) return node;
+  /* La cola de Spotify en esta version no es una pagina con nombre de prueba:
+   * es el panel derecho (`aside#Desktop_PanelContainer_Id`) y sus filas son
+   * compactas, sin `data-testid`. Antes se buscaba `queue-page`/`queue-view`,
+   * que no existen, asi que la hoja siempre decia que no podia leerla. El
+   * panel se reconoce por su etiqueta accesible ("Cola") y sus filas se leen
+   * de las listas que hay dentro. */
+  const QUEUE_LABELS = /^(cola|queue|fila(?: de reproduccion)?|file d.?attente|warteschlange|wachtrij|coda|kolejka|очередь|队列|キュー|대기열|playback queue)$/i;
+  let queueRootCache = null;
+  let queueRootCachePath = '';
+  let queueRootMissAt = 0;
+  let pinnedQueue = null;
+  let pinnedQueueHost = null;
+  let pinnedQueueStyle = null;
+  const queueRowIds = new WeakMap();
+  let queueRowId = 0;
+
+  function textOf(node) {
+    return (node && node.textContent || '').trim().replace(/\s+/g, ' ');
+  }
+
+  function isQueuePanel(node) {
+    if (!node || Spgem.isOwn(node)) return false;
+    if (QUEUE_LABELS.test(Spgem.norm(node.getAttribute('aria-label') || ''))) return true;
+    /* La etiqueta del panel puede seguir siendo la de "Estas escuchando" con
+     * la cola abierta dentro; en ese caso manda el titulo de la seccion. */
+    for (const title of node.querySelectorAll('[data-encore-id="text"], h1, h2, [role="heading"]')) {
+      if (QUEUE_LABELS.test(Spgem.norm(title.textContent))) return true;
+    }
+    return false;
+  }
+
+  function queuePanel() {
+    const byId = document.getElementById('Desktop_PanelContainer_Id');
+    if (isQueuePanel(byId)) return byId;
+    for (const node of Spgem.scan('aside[data-testid="right-sidebar"], [data-testid="right-sidebar"]')) {
+      if (node !== byId && isQueuePanel(node)) return node;
     }
     return null;
+  }
+
+  function hasCover(node) {
+    return !!(node && node.querySelector('img, [data-encore-id="image"], [data-testid*="cover" i], [style*="background-image"]'));
+  }
+
+  function queueRows(root) {
+    if (!root) return [];
+    const rows = [];
+    const seen = new Set();
+    const add = (node) => {
+      if (!node || node.nodeType !== 1 || seen.has(node) || Spgem.isOwn(node)) return;
+      seen.add(node);
+      rows.push(node);
+    };
+    for (const selector of ['[data-testid="tracklist-row"]', '[data-testid="track-row"]']) {
+      for (const node of Spgem.scan(selector, root)) add(node);
+    }
+    /* Las filas del panel son hijos directos de una lista y no llevan nombre
+     * de prueba, pero si portada y texto. Si ya hay filas de lista, no se
+     * baja a las listas: dentro de una fila puede haber menus con listas. */
+    if (!rows.length) {
+      const listRows = [];
+      for (const list of Spgem.scan('ul', root)) {
+        for (const child of [...list.children]) {
+          if (hasCover(child) && textOf(child)) listRows.push(child);
+        }
+      }
+      if (listRows.length) {
+        for (const row of listRows) add(row);
+      } else {
+        for (const node of Spgem.scan('[role="row"], [role="listitem"]', root)) {
+          if (hasCover(node)) add(node);
+        }
+      }
+    }
+    /* Si una fila contiene a otra, manda la de dentro: la de fuera suele ser
+     * el contenedor de una seccion y no una cancion. */
+    const kept = rows.filter((row) => !rows.some((other) => other !== row && row.contains(other)));
+    kept.sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+    return kept;
+  }
+
+  function isDurationText(value) {
+    return /^\d{1,3}:\d{2}(?::\d{2})?$/.test(value);
+  }
+
+  /* Datos de una fila de la cola: vale para las filas de lista de siempre y
+   * para las compactas del panel, que no tienen enlace en el titulo. */
+  function queueData(row) {
+    const base = rowTrackData(row);
+    let title = base.title;
+    let artist = base.artist;
+    const links = [...row.querySelectorAll('a[href*="/artist/"]')].map(textOf).filter(Boolean);
+    if (links.length) artist = [...new Set(links)].join(', ');
+    if (!title) {
+      const node = row.querySelector('[dir="auto"]');
+      if (node) title = textOf(node);
+    }
+    if (!title) {
+      const leaves = [];
+      for (const node of row.querySelectorAll('span, div, p')) {
+        if (node.querySelector('span, div, p, img, a, button, svg')) continue;
+        if (node.closest('a[href*="/artist/"]') || node.closest('button')) continue;
+        const value = textOf(node);
+        if (!value || value.length < 2 || value.length > 120) continue;
+        if (isDurationText(value) || /^(e|x|explicit|explícito|•|\+|\d{1,4})$/i.test(value)) continue;
+        leaves.push(value);
+      }
+      if (leaves.length) {
+        title = leaves[0];
+        if (!artist && leaves.length > 1) artist = leaves[1];
+      }
+    }
+    if (!title) return { row, id: '', token: 0, title: '', artist, seconds: null, key: '' };
+    let seconds = base.seconds;
+    if (seconds === null) {
+      const found = (row.textContent || '').match(/\b\d{1,3}:\d{2}(?::\d{2})?\b/g);
+      if (found && found.length) seconds = durationSeconds(found[found.length - 1]);
+    }
+    let id = base.id;
+    if (!id) {
+      const match = /(?:spotify:track:|\/track\/)([A-Za-z0-9]+)/.exec(
+        [row.id, row.getAttribute('data-uri'), row.getAttribute('data-testid')].filter(Boolean).join(' ')
+      );
+      if (match) id = match[1];
+    }
+    let token = queueRowIds.get(row);
+    if (!token) { token = ++queueRowId; queueRowIds.set(row, token); }
+    return { row, id, token, title, artist, seconds, key: title + '\n' + artist };
+  }
+
+  function queueRoot() {
+    const path = window.location.pathname;
+    if (queueRootCache && queueRootCachePath === path && queueRootCache.isConnected && isQueuePanel(queueRootCache)) return queueRootCache;
+    if (queueRootCachePath === path && Date.now() - queueRootMissAt < 1500) return null;
+    queueRootCache = null;
+    queueRootCachePath = path;
+    queueRootMissAt = Date.now();
+
+    const panel = queuePanel();
+    if (panel) {
+      queueRootCache = panel;
+      return panel;
+    }
+    /* En la version movil la cola si es una pagina: /queue o
+     * /nowplaying/queue, con filas `track-row`. */
+    if (/(?:^|\/)(?:nowplaying\/)?queue\/?$/.test(path)) {
+      const rows = queueRows(document);
+      if (rows.length) {
+        queueRootCache = document.body || document.documentElement;
+        return queueRootCache;
+      }
+    }
+    return null;
+  }
+
+  function prepareQueue() {
+    const panel = queuePanel();
+    if (panel) return true;
+    const button = extraControl('queue');
+    if (!button) return false;
+    if (button.getAttribute('aria-pressed') !== 'true') {
+      queueClickInternal = true;
+      button.click();
+      queueClickInternal = false;
+      app.nativeQueueOpenedByUs = true;
+    }
+    return true;
+  }
+
+  /* El panel de Spotify cuelga de varios envoltorios y el que la extension
+   * oculta es el hijo directo de la cuadricula, no el `aside`. Se muestra ese
+   * envoltorio fuera de la pantalla y con alto real: si solo se mostrara el
+   * `aside`, seguiria dentro de un padre con `display:none` y no dibujaria sus
+   * filas. */
+  function pinQueuePanel(node) {
+    const host = (hostInRoot(node) || node);
+    if (!node || (pinnedQueue === node && pinnedQueueHost === host)) return;
+    unpinQueuePanel();
+    pinnedQueue = node;
+    pinnedQueueHost = host;
+    pinnedQueueStyle = host.getAttribute('style');
+    const set = (name, value) => host.style.setProperty(name, value, 'important');
+    set('display', 'flex');
+    set('position', 'fixed');
+    set('left', '-20000px');
+    set('top', '0');
+    set('width', '392px');
+    set('height', '100vh');
+    set('max-height', 'none');
+    set('opacity', '0');
+    set('pointer-events', 'none');
+    set('visibility', 'visible');
+    set('z-index', '0');
+    set('overflow', 'visible');
+  }
+
+  function unpinQueuePanel() {
+    if (!pinnedQueueHost) return;
+    if (pinnedQueueStyle === null) pinnedQueueHost.removeAttribute('style');
+    else pinnedQueueHost.setAttribute('style', pinnedQueueStyle);
+    pinnedQueue = null;
+    pinnedQueueHost = null;
+    pinnedQueueStyle = null;
+  }
+
+  /* Lista de la cola tal como la tiene Spotify, o null si no se puede leer. */
+  function queueItems() {
+    const root = queueRoot();
+    if (!root || !root.isConnected) return null;
+    return queueRows(root)
+      .map((row) => {
+        const data = queueData(row);
+        const art = row.querySelector('img, [data-encore-id="image"], [data-testid*="cover" i], [style*="background-image"]');
+        let cover = '';
+        if (art) {
+          if (art.tagName === 'IMG') cover = art.currentSrc || art.src || '';
+          else {
+            const match = /url\(["']?(.*?)["']?\)/.exec(art.getAttribute('style') || '');
+            cover = match ? match[1] : art.getAttribute('src') || '';
+          }
+        }
+        return Object.assign({}, data, { cover });
+      })
+      .filter((item) => item.title);
+  }
+
+  function queueVisible() {
+    const root = queueRoot();
+    if (!root || !root.isConnected) return false;
+    if (HTML.getAttribute('data-spgem-queue') === 'open' || HTML.getAttribute('data-spgem-right') === 'open') return true;
+    return !!(root.getClientRects && root.getClientRects().length);
   }
 
   function queueEndInfo() {
     const root = queueRoot();
     if (!root || !root.isConnected) return { ok: false, message: 'Abre la cola de Spotify antes de activar este temporizador.' };
-    const rows = Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'));
+    const rows = queueRows(root);
     if (!rows.length) return { ok: false, message: 'Spotify no muestra canciones para comprobar el final de la cola.' };
-    const rowCountNodes = [root, ...root.querySelectorAll('[aria-rowcount]')];
+    const rowCountNodes = [root, ...Spgem.scan('[aria-rowcount]', root)];
     const totals = rowCountNodes.map((node) => Number(node.getAttribute('aria-rowcount'))).filter((value) => Number.isInteger(value) && value > 0);
     if (!totals.includes(rows.length)) return { ok: false, message: 'No se puede confirmar el final: Spotify no expone la cola completa y su recuento total.' };
-    const items = rows.map(rowTrackData);
+    const items = rows.map(queueData);
     const last = items[items.length - 1];
     if (!last.title || !last.id) return { ok: false, message: 'No se pudo identificar de forma inequívoca la última canción de la cola.' };
     if (items.slice(0, -1).some((item) => item.id === last.id)) {
@@ -910,18 +1222,16 @@
       lastTitle: last.title,
       lastArtist: last.artist,
       signature: JSON.stringify(items.map((item) => [item.id, item.key])),
-      visible: !!root.getClientRects().length,
+      visible: queueVisible(),
     };
   }
 
   function queueSnapshot() {
-    const root = queueRoot();
-    if (!root || !root.isConnected) {
+    const items = queueItems();
+    if (!items) {
       return { ok: false, visible: false, count: 0, items: [], message: 'Spotify no muestra la cola en esta vista.' };
     }
-    const rows = Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'));
-    const items = rows.map(rowTrackData).filter((item) => item.title);
-    const visible = !!root.getClientRects().length;
+    const visible = queueVisible();
     if (!items.length) {
       return {
         ok: true,
@@ -932,14 +1242,13 @@
       };
     }
     const track = app.track || {};
-    let upcoming = items;
-    if (
-      upcoming.length &&
-      ((track.id && upcoming[0].id === track.id) ||
-        (!track.id && track.title && upcoming[0].title === track.title && upcoming[0].artist === (track.artist || '')))
-    ) {
-      upcoming = upcoming.slice(1);
-    }
+    const first = items[0];
+    const firstIsCurrent = !!first && (
+      (track.id && first.id && first.id === track.id) ||
+      (track.title && Spgem.norm(first.title) === Spgem.norm(track.title) &&
+        (!first.artist || !track.artist || Spgem.norm(first.artist) === Spgem.norm(track.artist)))
+    );
+    const upcoming = firstIsCurrent ? items.slice(1) : items;
     return {
       ok: true,
       visible,
@@ -1406,10 +1715,51 @@
     if (!livePart('right')) return false;
     if (HTML.getAttribute('data-spgem-right') === 'open') {
       HTML.removeAttribute('data-spgem-right');
+      paintQueueButton();
       return true;
     }
     HTML.setAttribute('data-spgem-right', 'open');
     HTML.removeAttribute('data-spgem-library');
+    paintQueueButton();
+    return true;
+  }
+
+  /* Abrir y cerrar la cola deja marca en su boton: el icono de la capsula se
+   * enciende mientras la cola esta a la vista, para no tener que adivinar si
+   * esta abierta. */
+  function queueShown() {
+    return HTML.getAttribute('data-spgem-right') === 'open' ||
+      HTML.getAttribute('data-spgem-queue') === 'open' ||
+      (!!Spgem.ui && Spgem.ui.queueOpen());
+  }
+
+  function paintQueueButton() {
+    const button = app.refs.queue;
+    if (!button) return;
+    const open = queueShown();
+    /* El latido pasa por aqui cada segundo: solo se escribe cuando cambia,
+     * que si no cada latido obliga a recalcular el estilo del boton. */
+    const pressed = open ? 'true' : 'false';
+    if (button.getAttribute('aria-pressed') === pressed) return;
+    button.setAttribute('aria-pressed', pressed);
+    const label = open ? 'Cerrar la cola' : 'Abrir la cola';
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+
+  /* El boton de la capsula abre la cola en su propia hoja, que se ve en el
+   * telefono. Si ya esta abierta, la cierra. */
+  function toggleQueue() {
+    if (queueShown()) {
+      HTML.removeAttribute('data-spgem-right');
+      HTML.removeAttribute('data-spgem-queue');
+      if (Spgem.ui) Spgem.ui.closeQueue();
+      paintQueueButton();
+      return false;
+    }
+    HTML.removeAttribute('data-spgem-library');
+    if (Spgem.ui) Spgem.ui.openQueue();
+    paintQueueButton();
     return true;
   }
 
@@ -1446,19 +1796,25 @@
     const prev = bottomButton('prev', 'Anterior', 20);
     const play = bottomButton('play', 'Reproducir o pausar', 22);
     const next = bottomButton('next', 'Siguiente', 20);
+    const queue = bottomButton('queue', 'Abrir la cola', 20);
     const gear = bottomButton('gear', 'Ajustes', 20);
     play.classList.add('spgem-play');
     prev.id = 'spgem-prev';
     next.id = 'spgem-next';
+    /* La cola va pegada al pulgar, antes de la rueda: es la pieza que mas se
+     * busca y antes solo estaba dentro de la hoja del reproductor. */
+    queue.id = 'spgem-queue';
+    queue.setAttribute('aria-pressed', 'false');
 
     prev.addEventListener('click', () => control('prev'));
     play.addEventListener('click', () => control('play'));
     next.addEventListener('click', () => control('next'));
+    queue.addEventListener('click', () => toggleQueue());
     gear.addEventListener('click', () => {
       if (Spgem.ui) Spgem.ui.openSettings();
     });
 
-    const controls = el('div', { id: 'spgem-controls' }, [prev, play, next, gear]);
+    const controls = el('div', { id: 'spgem-controls' }, [prev, play, next, queue, gear]);
 
     const fill = el('div', { id: 'spgem-progress-fill' });
     const progress = el('div', { id: 'spgem-progress', role: 'button', 'aria-label': 'Progreso' }, [fill]);
@@ -1513,6 +1869,7 @@
       artist,
       play,
       fill,
+      queue,
       tabs: tabButtons,
       tabsEl: tabs,
       lens,
@@ -1829,15 +2186,14 @@
 
   /* Cierra biblioteca y cola y apaga la lente: se usa al cambiar de pagina. */
   function closeDrawers() {
-    if (HTML.getAttribute('data-spgem-queue-ui') === 'open' && Spgem.ui && Spgem.ui.closeQueue) {
-      Spgem.ui.closeQueue();
-    }
+    if (Spgem.ui && Spgem.ui.closeQueue) Spgem.ui.closeQueue();
     const libraryOpen = HTML.getAttribute('data-spgem-library') === 'open';
     const rightOpen = HTML.getAttribute('data-spgem-right') === 'open';
     if (!libraryOpen && !rightOpen) return;
     HTML.removeAttribute('data-spgem-library');
     HTML.removeAttribute('data-spgem-right');
     setActiveTab(routeTab());
+    paintQueueButton();
   }
 
   const isEnabled = () => Spgem.settings.value.enabled !== false;
@@ -2040,6 +2396,7 @@
     pruneTopBar();
     readPlayer();
     paintTrack();
+    paintQueueButton();
     syncExplorer();
     if (Spgem.ui) { Spgem.ui.checkSleep(); Spgem.ui.checkLocalFeatures(); }
     /* Sin observador de tamano, la medida vuelve al latido pero espaciada. */
@@ -2108,6 +2465,15 @@
     }
     lines.push('Tinte: ' + getComputedStyle(HTML).getPropertyValue('--spgem-tint').trim());
     lines.push('Boton de reproducir: ' + (Spgem.playButton() ? 'encontrado' : 'NO ENCONTRADO'));
+    const queueButton = extraControl('queue');
+    const queueRootNode = queuePanel();
+    const queueSide = document.getElementById('Desktop_PanelContainer_Id');
+    lines.push(
+      'Cola: boton ' + (queueButton ? 'si' : 'NO') +
+        (queueButton ? ' (pulsado ' + (queueButton.getAttribute('aria-pressed') === 'true' ? 'si' : 'no') + ')' : '') +
+        ' | panel ' + (queueRootNode ? (queueRootNode.getAttribute('aria-label') || 'sin etiqueta') + ', ' + queueRows(queueRootNode).length + ' filas' : 'NO') +
+        ' | aside ' + (queueSide ? (queueSide.getAttribute('aria-label') || 'sin etiqueta') : 'NO')
+    );
     const field = searchInput();
     lines.push(
       'Buscador: campo ' +
@@ -2535,20 +2901,25 @@
   let queueClickInternal = false;
 
   function openNativeQueue() {
-    const button = extraControl('queue');
-    if (!button) return false;
-    const pressed = button.getAttribute('aria-pressed') === 'true';
-    if (!pressed) {
-      queueClickInternal = true;
-      button.click();
-      queueClickInternal = false;
-      app.nativeQueueOpenedByUs = true;
-    }
-    if (isMobileView()) {
-      if (!livePart('right')) refresh();
-      HTML.setAttribute('data-spgem-right', 'open');
-      HTML.removeAttribute('data-spgem-library');
-    }
+    return prepareQueue();
+  }
+
+  function openQueue() {
+    /* Abrir la cola es abrir la hoja de la extension; el panel de Spotify se
+     * abre detras, fuera de la pantalla, para poder leer sus filas. */
+    if (Spgem.ui && Spgem.ui.openQueue) return Spgem.ui.openQueue();
+    return prepareQueue();
+  }
+
+  /* Ultimo recurso: si la hoja no puede leer las filas, se cierra y se abre
+   * el panel de cola de Spotify como cajon de la extension. */
+  function showQueueDrawer() {
+    if (Spgem.ui) Spgem.ui.closeQueue();
+    HTML.removeAttribute('data-spgem-queue');
+    if (!livePart('right')) refresh();
+    HTML.setAttribute('data-spgem-right', 'open');
+    HTML.removeAttribute('data-spgem-library');
+    paintQueueButton();
     return true;
   }
 
@@ -2565,11 +2936,6 @@
       }
     }
     if (isMobileView()) HTML.removeAttribute('data-spgem-right');
-  }
-
-  function openQueue() {
-    if (Spgem.ui && Spgem.ui.openQueue) return Spgem.ui.openQueue();
-    return openNativeQueue();
   }
 
   function isTyping(node) {
@@ -2634,6 +3000,7 @@
       return;
     }
 
+    clearLeftovers();
     buildPill();
     bindGestures();
     bindPlayerOpener();
@@ -2662,6 +3029,14 @@
     openQueue,
     openNativeQueue,
     closeNativeQueue,
+    showQueueDrawer,
+    toggleQueue,
+    prepareQueue,
+    queuePanel,
+    pinQueuePanel,
+    unpinQueuePanel,
+    queueItems,
+    queueVisible,
     queueEndInfo,
     queueSnapshot,
     playNextFromItem: playNextFromRow,

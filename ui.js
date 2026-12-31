@@ -13,7 +13,8 @@
   /* Datos locales separados por publicacion. No se envian a Spotify. */
   const localKey = 'spgem:extras:' + Spgem.settings.defaults.mode + ':v2';
   const legacyLocalKey = 'spgem:extras:' + Spgem.settings.defaults.mode + ':v1';
-  const emptyExtras = () => ({ pins: [], snoozes: [], stats: {}, antiRepeat: false, recentTracks: [] });
+  const emptyExtras = () => ({ pins: [], snoozes: [], stats: {}, antiRepeat: false, recentTracks: [], repeatHours: 24 });
+  const REPEAT_INTERVALS = [1, 6, 24, 168, 720];
   let extras = emptyExtras();
   let migratingExtras = false;
   try {
@@ -24,12 +25,26 @@
     }
     const saved = JSON.parse(raw || 'null');
     if (saved && Array.isArray(saved.pins) && Array.isArray(saved.snoozes) && saved.stats && typeof saved.stats === 'object' && !Array.isArray(saved.stats)) {
+      const nowMigrated = Date.now();
+      const recentTracks = Array.isArray(saved.recentTracks)
+        ? saved.recentTracks
+            .map((entry) => {
+              if (typeof entry === 'string') return { key: entry, at: nowMigrated };
+              if (entry && typeof entry.key === 'string') {
+                return { key: entry.key, at: Number.isFinite(entry.at) ? entry.at : nowMigrated };
+              }
+              return null;
+            })
+            .filter(Boolean)
+            .slice(-500)
+        : [];
       extras = {
         pins: saved.pins,
         snoozes: saved.snoozes,
         stats: saved.stats,
         antiRepeat: saved.antiRepeat === true,
-        recentTracks: Array.isArray(saved.recentTracks) ? saved.recentTracks.filter((key) => typeof key === 'string').slice(-500) : [],
+        recentTracks,
+        repeatHours: REPEAT_INTERVALS.includes(saved.repeatHours) ? saved.repeatHours : 24,
       };
     }
   } catch (error) { extras = emptyExtras(); }
@@ -48,6 +63,64 @@
   let skipPendingKey = '';
   const MAX_REPEAT_SKIPS = 3;
   let extraMessage = '';
+  let pinMessage = '';
+
+  function recentTrackKey(entry) {
+    if (typeof entry === 'string') return entry;
+    return entry && typeof entry.key === 'string' ? entry.key : '';
+  }
+
+  function repeatWindowMs() {
+    const hours = Number(extras.repeatHours);
+    return (Number.isFinite(hours) && hours > 0 ? hours : 24) * 3600000;
+  }
+
+  function recentTrackCount(now) {
+    const span = repeatWindowMs();
+    return extras.recentTracks.filter((entry) => {
+      const key = recentTrackKey(entry);
+      if (!key) return false;
+      if (typeof entry === 'string') return true;
+      if (!Number.isFinite(entry.at) || entry.at <= 0) return true;
+      return now - entry.at <= span;
+    }).length;
+  }
+
+  function pruneRecentTracks(now) {
+    const span = repeatWindowMs();
+    const before = extras.recentTracks.length;
+    extras.recentTracks = extras.recentTracks.filter((entry) => {
+      if (!recentTrackKey(entry)) return false;
+      if (typeof entry === 'string') return true;
+      if (!Number.isFinite(entry.at) || entry.at <= 0) return true;
+      return now - entry.at <= span;
+    });
+    return before !== extras.recentTracks.length;
+  }
+
+  function repeatIntervalLabel(hours) {
+    if (hours === 1) return '1 hora';
+    if (hours === 720) return '30 días';
+    if (hours === 168) return '7 días';
+    return hours + ' horas';
+  }
+
+  function paintRepeatStatus() {
+    if (!nodes.repeatStatus) return;
+    const count = recentTrackCount(Date.now());
+    const state = extras.antiRepeat ? 'Activado' : 'Desactivado';
+    let text = 'Bloqueo de repeticiones: ' + state + ' · intervalo ' + repeatIntervalLabel(Number(extras.repeatHours) || 24) +
+      ' · ' + count + (count === 1 ? ' canción en el historial reciente' : ' canciones en el historial reciente') +
+      ' · límite de ' + MAX_REPEAT_SKIPS + ' saltos seguidos';
+    if (extras.antiRepeat && repeatSkipCount > 0) {
+      text += ' · ' + repeatSkipCount + ' de ' + MAX_REPEAT_SKIPS + ' saltos usados';
+    }
+    if (nodes.repeatStatus.textContent !== text) nodes.repeatStatus.textContent = text;
+    if (nodes.repeatMessage) {
+      nodes.repeatMessage.textContent = extraMessage || '';
+      nodes.repeatMessage.hidden = !extraMessage;
+    }
+  }
 
   function currentTrack() { return (Spgem.app && Spgem.app.track) || {}; }
   function snoozeCurrent(kind) {
@@ -92,7 +165,16 @@
       lastSkipped = '';
       if (skipPendingKey && skipPendingKey !== identity) skipPendingKey = '';
       if (extras.antiRepeat) {
-        if (extras.recentTracks.includes(identity)) {
+        const nowAt = now;
+        const span = repeatWindowMs();
+        pruneRecentTracks(nowAt);
+        const alreadyHeard = extras.recentTracks.some((entry) => {
+          if (recentTrackKey(entry) !== identity) return false;
+          if (typeof entry === 'string') return true;
+          if (!Number.isFinite(entry.at) || entry.at <= 0) return true;
+          return nowAt - entry.at <= span;
+        });
+        if (alreadyHeard) {
           if (repeatSkipCount >= MAX_REPEAT_SKIPS) {
             extraMessage = 'Límite de seguridad: se deja sonar esta repetición tras ' + MAX_REPEAT_SKIPS + ' saltos seguidos.';
             paintLocalPanel();
@@ -112,12 +194,14 @@
           }
         } else {
           repeatSkipCount = 0;
-          extras.recentTracks.push(identity);
+          extras.recentTracks.push({ key: identity, at: nowAt });
           if (extras.recentTracks.length > 500) extras.recentTracks.splice(0, extras.recentTracks.length - 500);
           if (!saveExtras()) extraMessage = 'El almacenamiento no está disponible: el anti-repetición dura esta sesión.';
+          paintRepeatStatus();
         }
       } else {
         repeatSkipCount = 0;
+        paintRepeatStatus();
       }
     }
     if (skipPendingKey === identity) return;
@@ -153,15 +237,66 @@
   function pinCurrentPage() {
     const path = location.pathname;
     if (!/^\/(playlist|artist)\/[a-zA-Z0-9]+\/?$/.test(path)) {
-      extraMessage = 'Abre una playlist o un artista para fijarlo.';
+      pinMessage = 'Abre una playlist o un artista para fijarlo.';
     } else {
       const heading = document.querySelector('main h1, [data-testid="main-view"] h1, h1');
       const name = heading && heading.textContent.trim() || (path.includes('/artist/') ? 'Artista' : 'Playlist');
       extras.pins = extras.pins.filter((item) => item.path !== path);
       extras.pins.push({ path, name: name.slice(0, 120) });
-      extraMessage = saveExtras() ? 'Acceso fijado.' : 'Acceso fijado solo durante esta sesión.';
+      pinMessage = saveExtras() ? 'Acceso fijado.' : 'Acceso fijado solo durante esta sesión.';
     }
-    paintLocalPanel();
+    paintNavigationPanel();
+  }
+
+  function paintRepeatPanel() {
+    if (!nodes.repeatPanel) {
+      paintRepeatStatus();
+      return;
+    }
+    const panel = nodes.repeatPanel;
+    panel.textContent = '';
+    panel.appendChild(toggle('Evitar canciones ya escuchadas', () => extras.antiRepeat === true, (next) => {
+      extras.antiRepeat = next;
+      repeatSkipCount = 0;
+      skipPendingKey = '';
+      lastTrack = '';
+      extraMessage = next ? 'Bloqueo de repeticiones activado; usa el historial local guardado en este navegador.' : 'Bloqueo de repeticiones desactivado.';
+      saveExtras();
+      checkLocalFeatures();
+      paintLocalPanel();
+      paintRepeatPanel();
+      paintExtras();
+    }));
+    const interval = segmented(
+      REPEAT_INTERVALS.map((hours) => ({ value: String(hours), label: repeatIntervalLabel(hours) })),
+      () => String(Number(extras.repeatHours) || 24),
+      (next) => {
+        extras.repeatHours = Number(next);
+        const pruned = pruneRecentTracks(Date.now());
+        extraMessage = 'Intervalo del bloqueo: ' + repeatIntervalLabel(extras.repeatHours) + '.' +
+          (pruned ? ' Se quitaron las canciones fuera de ese intervalo.' : '');
+        saveExtras();
+        repeatSkipCount = 0;
+        skipPendingKey = '';
+        paintRepeatPanel();
+        paintLocalPanel();
+        paintExtras();
+      }
+    );
+    interval.setAttribute('aria-label', 'Intervalo del bloqueo de repeticiones');
+    interval.classList.add('spgem-repeat-intervals');
+    panel.appendChild(field('Recordar canciones durante', interval));
+    const status = el('div', { class: 'spgem-note', id: 'spgem-repeat-status', 'aria-live': 'polite' });
+    panel.appendChild(status);
+    const message = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
+    panel.appendChild(message);
+    panel.appendChild(el('div', {
+      class: 'spgem-note',
+      text: 'Recuerda hasta 500 canciones observadas en este navegador y salta repeticiones con un máximo de 3 saltos seguidos. No cambia tu cola de Spotify.',
+    }));
+    nodes.repeatStatus = status;
+    nodes.repeatMessage = message;
+    paintRepeatStatus();
   }
 
   function paintLocalPanel() {
@@ -169,18 +304,6 @@
     const panel = nodes.localPanel;
     panel.textContent = '';
     if (extraMessage) panel.appendChild(el('div', { class: 'spgem-note', text: extraMessage, 'aria-live': 'polite' }));
-    panel.appendChild(section('Repeticiones locales'));
-    panel.appendChild(toggle('Evitar canciones ya escuchadas', () => extras.antiRepeat === true, (next) => {
-      extras.antiRepeat = next;
-      repeatSkipCount = 0;
-      skipPendingKey = '';
-      lastTrack = '';
-      extraMessage = next ? 'Anti-repetición activada; usa el historial local guardado en este navegador.' : 'Anti-repetición desactivada.';
-      saveExtras();
-      checkLocalFeatures();
-      paintLocalPanel();
-    }));
-    panel.appendChild(el('div', { class: 'spgem-note', text: 'Recuerda hasta 500 canciones observadas y salta repeticiones con un máximo de 3 saltos consecutivos. No cambia tu cola de Spotify.' }));
     panel.appendChild(section('Snooze local · 24 horas'));
     const snoozeButtons = el('div', { class: 'spgem-seg spgem-seg-wrap' });
     for (const [kind, label] of [['track', 'Silenciar canción'], ['artist', 'Silenciar artista']]) {
@@ -196,18 +319,6 @@
       button.addEventListener('click', () => { extras.snoozes = extras.snoozes.filter((other) => other !== item); saveExtras(); extraMessage = 'Silencio eliminado.'; paintLocalPanel(); });
       panel.appendChild(button);
     }
-    panel.appendChild(section('Accesos fijados'));
-    const pin = el('button', { type: 'button', class: 'spgem-btn', text: 'Fijar playlist o artista abierto' });
-    pin.addEventListener('click', pinCurrentPage);
-    panel.appendChild(pin);
-    for (const item of extras.pins) {
-      if (!/^\/(playlist|artist)\/[a-zA-Z0-9]+\/?$/.test(item.path)) continue;
-      const row = el('div', { class: 'spgem-field spgem-field-row' });
-      const link = el('a', { href: item.path, text: item.name, style: 'color:inherit;overflow-wrap:anywhere;' });
-      const remove = el('button', { type: 'button', class: 'spgem-btn', text: 'Quitar', 'aria-label': 'Quitar ' + item.name });
-      remove.addEventListener('click', () => { extras.pins = extras.pins.filter((other) => other !== item); saveExtras(); paintLocalPanel(); });
-      row.appendChild(link); row.appendChild(remove); panel.appendChild(row);
-    }
     panel.appendChild(section('Mini Wrapped local'));
     panel.appendChild(el('div', { class: 'spgem-note', text: 'Cuenta una escucha tras 30 segundos reproducidos observados; solo en esta pestaña mientras la extensión está activa. No incluye historial anterior ni álbumes.' }));
     const top = Object.values(extras.stats).filter((item) => item && typeof item.count === 'number').sort((a, b) => b.count - a.count).slice(0, 10);
@@ -221,6 +332,31 @@
     const reset = el('button', { type: 'button', class: 'spgem-btn', text: 'Borrar estadísticas locales' });
     reset.addEventListener('click', () => { extras.stats = {}; saveExtras(); extraMessage = 'Estadísticas borradas.'; paintLocalPanel(); });
     panel.appendChild(reset);
+    paintRepeatStatus();
+  }
+
+  function paintNavigationPanel() {
+    if (!nodes.navigationPanel) return;
+    const panel = nodes.navigationPanel;
+    panel.textContent = '';
+    if (pinMessage) panel.appendChild(el('div', { class: 'spgem-note', text: pinMessage, 'aria-live': 'polite' }));
+    panel.appendChild(section('Accesos fijados'));
+    const pin = el('button', { type: 'button', class: 'spgem-btn', text: 'Fijar playlist o artista abierto' });
+    pin.addEventListener('click', pinCurrentPage);
+    panel.appendChild(pin);
+    const pins = extras.pins.filter((item) => /^\/(playlist|artist)\/[a-zA-Z0-9]+\/?$/.test(item.path));
+    if (!pins.length) panel.appendChild(el('div', { class: 'spgem-note', text: 'No hay accesos fijados.' }));
+    for (const item of pins) {
+      const row = el('div', { class: 'spgem-field spgem-field-row' });
+      const link = el('a', { href: item.path, text: item.name, style: 'color:inherit;overflow-wrap:anywhere;' });
+      const remove = el('button', { type: 'button', class: 'spgem-btn', text: 'Quitar', 'aria-label': 'Quitar ' + item.name });
+      remove.addEventListener('click', () => {
+        extras.pins = extras.pins.filter((other) => other !== item);
+        pinMessage = saveExtras() ? 'Acceso quitado.' : 'Acceso quitado solo durante esta sesión.';
+        paintNavigationPanel();
+      });
+      row.appendChild(link); row.appendChild(remove); panel.appendChild(row);
+    }
   }
 
   /* El temporizador vive en esta pestaña; no sobrevive a una recarga. */
@@ -327,29 +463,45 @@
     paintExtras();
   }
 
+  function timerStatusText() {
+    if (sleepMode === 'time') return 'Quedan ' + formatTime(Math.max(0, Math.ceil((sleepUntil - Date.now()) / 1000))) + '. Mantén Spotify abierto.';
+    if (sleepMode === 'track') return 'Se pausará cerca del final de la canción actual. Si cambias de canción, se cancela.';
+    if (sleepMode === 'queue') return 'Se pausará al terminar la última canción confirmada de la cola. Si cambia la cola o deja de estar visible, se cancela.';
+    return sleepMessage;
+  }
+
+  function sleepState() {
+    return { active: !!sleepMode, mode: sleepMode, text: timerStatusText() };
+  }
+
+  function cancelSleep() {
+    stopSleep('Temporizador cancelado.');
+    paintExtras();
+  }
+
   function queueSummary() {
-    const root = document.querySelector('[data-testid="queue-page"], [data-testid="queue-view"]');
-    if (!root || !root.getClientRects().length) return 'Abre la cola de Spotify para leer las canciones visibles.';
-    const rows = Array.from(root.querySelectorAll('[data-testid="tracklist-row"]'));
-    if (!rows.length) return 'No se pueden leer canciones de la cola en esta vista.';
+    const snap = Spgem.layout && Spgem.layout.queueSnapshot ? Spgem.layout.queueSnapshot() : null;
+    if (!snap) return 'No se puede leer la cola en esta versión.';
+    if (!snap.ok) return snap.message || 'Spotify no muestra la cola.';
+    if (!snap.visible) return 'Abre la cola de Spotify para leer las canciones visibles.';
+    if (!snap.items.length) return snap.message || 'No hay canciones siguientes en la cola.';
     let seconds = 0;
     let count = 0;
-    for (const row of rows) {
-      const cells = Array.from(row.querySelectorAll('[data-testid="tracklist-row-duration"], [role="gridcell"]'));
-      const text = cells.map((cell) => (cell.textContent || '').trim()).find((value) => /^\d{1,2}:\d{2}(?::\d{2})?$/.test(value));
-      if (!text) continue;
-      const parts = text.split(':').map(Number);
-      seconds += parts.reduce((total, part) => total * 60 + part, 0);
-      count += 1;
+    for (const item of snap.items) {
+      if (Number.isFinite(item.seconds)) {
+        seconds += item.seconds;
+        count += 1;
+      }
     }
-    if (!count) return 'Spotify no muestra la duración de las canciones visibles.';
+    if (!count) return snap.items.length + ' canciones siguientes · Spotify no muestra su duración.';
     const finish = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return 'Al menos ' + formatTime(seconds) + ' en filas visibles · fin orientativo ' + finish + ' (' + count + ' de ' + rows.length + ' filas). No incluye tiempo no visible; la cola puede tener más canciones sin cargar.';
+    return snap.items.length + ' canciones siguientes · al menos ' + formatTime(seconds) + ' en ' + count + ' filas visibles · fin orientativo ' + finish + '. No incluye canciones aún no cargadas.';
   }
 
   function paintExtras() {
-    if (nodes.timerStatus) nodes.timerStatus.textContent = sleepMode === 'time' ? 'Quedan ' + formatTime(Math.max(0, Math.ceil((sleepUntil - Date.now()) / 1000))) + '. Mantén Spotify abierto.' : sleepMode === 'track' ? 'Se pausará cerca del final de la canción actual. Si cambias de canción, se cancela.' : sleepMode === 'queue' ? 'Se pausará al terminar la última canción confirmada de la cola. Si cambia la cola o deja de estar visible, se cancela.' : sleepMessage;
+    if (nodes.timerStatus) nodes.timerStatus.textContent = timerStatusText();
     if (nodes.queueStatus) nodes.queueStatus.textContent = queueSummary();
+    if (nodes.queue && nodes.queue.wrap && nodes.queue.wrap.style.display === 'flex') paintQueue();
   }
 
   const SHEET_STYLE =
@@ -365,11 +517,26 @@
     'display:flex;flex-direction:column;overflow:hidden;';
 
   function makeSheet(id) {
-    const wrap = el('div', { id, class: 'spgem-sheet', style: SHEET_STYLE });
+    const isPlayer = id === 'spgem-sheet-player';
+    const isQueue = id === 'spgem-sheet-queue';
+    const isDialog = isPlayer || isQueue;
+    const wrap = el('div', {
+      id,
+      class: 'spgem-sheet' + (isPlayer ? ' spgem-player-sheet' : isQueue ? ' spgem-queue-sheet' : ''),
+      style: SHEET_STYLE,
+      role: isDialog ? 'dialog' : null,
+      'aria-modal': isDialog ? 'true' : null,
+      'aria-label': isPlayer ? 'Reproductor' : isQueue ? 'Cola de reproducción' : null,
+      tabindex: isDialog ? '-1' : null,
+    });
     /* La de ajustes lleva cabecera fija y cuerpo que baja; las demas, una
-     * tarjeta normal que baja entera. */
-    const style = id === 'spgem-sheet-settings' ? SETTINGS_CARD_STYLE : CARD_STYLE;
-    const card = el('div', { class: 'spgem-sheet-card', style });
+     * tarjeta normal que baja entera. Reproductor y cola se reparten con sus
+     * propias reglas. */
+    const style = id === 'spgem-sheet-settings' ? SETTINGS_CARD_STYLE : isDialog ? '' : CARD_STYLE;
+    const card = el('div', {
+      class: 'spgem-sheet-card' + (isPlayer ? ' spgem-full-card' : isQueue ? ' spgem-queue-card' : ''),
+      style,
+    });
     if (Spgem.app && Spgem.app.cssFailed) {
       /* Sin el CSS de la extension la hoja no tendria fondo ni color. */
       card.style.background = 'rgba(20, 18, 26, .97)';
@@ -379,8 +546,39 @@
     }
     wrap.appendChild(card);
     wrap.addEventListener('click', (event) => {
-      if (event.target === wrap) close(id);
+      if (event.target !== wrap) return;
+      if (isPlayer) closePlayer();
+      else if (isQueue) closeQueue();
+      else close(id);
     });
+    if (isDialog) {
+      wrap.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          if (isPlayer) closePlayer();
+          else closeQueue();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const focusable = Array.from(
+          wrap.querySelectorAll('button:not([disabled]),input:not([disabled]),summary,a[href],[tabindex]:not([tabindex="-1"])')
+        ).filter((node) => node.getClientRects().length);
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (document.activeElement === wrap) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      });
+    }
     document.body.appendChild(wrap);
     return { wrap, card };
   }
@@ -396,18 +594,29 @@
     if (!wrap) return;
     wrap.style.display = 'none';
     if (id === 'spgem-sheet-settings') {
+      if (nodes.settingsUnsub) {
+        nodes.settingsUnsub();
+        nodes.settingsUnsub = null;
+      }
       nodes.report = null;
       nodes.timerStatus = null;
       nodes.queueStatus = null;
       nodes.localPanel = null;
+      nodes.repeatPanel = null;
+      nodes.navigationPanel = null;
+      nodes.repeatStatus = null;
+      nodes.repeatMessage = null;
+      nodes.settingsPreview = null;
+      nodes.settingsPreviewLabel = null;
     }
   }
 
-  ui.closePlayer = () => close('spgem-sheet-player');
+  ui.closePlayer = () => closePlayer();
 
   ui.closeAll = () => {
     close('spgem-sheet-settings');
-    close('spgem-sheet-player');
+    closePlayer();
+    closeQueue();
   };
 
   function iconButton(name, label, onClick, extraClass) {
@@ -509,28 +718,155 @@
   /* Ajustes                                                            */
   /* ------------------------------------------------------------------ */
 
+  let settingsTabId = 'appearance';
+
+  const SETTINGS_TABS = [
+    { id: 'appearance', label: 'Apariencia' },
+    { id: 'navigation', label: 'Navegación' },
+    { id: 'playback', label: 'Reproducción' },
+  ];
+
+  function syncSettingsPreview(current) {
+    const preview = nodes.settingsPreview;
+    if (!preview) return;
+    preview.setAttribute('data-style', current.style);
+    preview.setAttribute('data-density', current.density);
+    preview.setAttribute('data-view', current.mode);
+    const style = current.style === 'solid' ? 'Cristal sólido' : current.style === 'lite' ? 'Cristal ligero' : 'Cristal completo';
+    const density = current.density === 'compact' ? 'Densidad compacta' : current.density === 'roomy' ? 'Densidad espaciosa' : 'Densidad normal';
+    if (nodes.settingsPreviewLabel) {
+      const text = style + ' · ' + density;
+      if (nodes.settingsPreviewLabel.textContent !== text) nodes.settingsPreviewLabel.textContent = text;
+    }
+  }
+
+  function buildSettingsPreview() {
+    const pill = el('div', { class: 'spgem-preview-pill', 'aria-hidden': 'true' }, [
+      el('div', { class: 'spgem-preview-track' }, [
+        el('div', { class: 'spgem-preview-art' }),
+        el('div', { class: 'spgem-preview-meta' }, [
+          el('span', { class: 'spgem-preview-title', text: 'Canción de muestra' }),
+          el('span', { class: 'spgem-preview-artist', text: 'Artista de ejemplo' }),
+        ]),
+        el('span', { class: 'spgem-preview-play' }, [icon('play', 14)]),
+      ]),
+      el('div', { class: 'spgem-preview-progress' }, [el('span')]),
+      el('div', { class: 'spgem-preview-tabs' }, [
+        el('span', { text: 'Inicio' }),
+        el('span', { text: 'Buscar' }),
+        el('span', { text: 'Biblioteca' }),
+      ]),
+    ]);
+    const label = el('span', { class: 'spgem-preview-label', id: 'spgem-preview-label' });
+    const wrap = el('div', {
+      class: 'spgem-settings-preview',
+      role: 'group',
+      'aria-label': 'Vista previa del cristal y la densidad',
+    }, [
+      el('div', { class: 'spgem-preview-top' }, [
+        el('span', { class: 'spgem-preview-kicker', text: 'Vista previa' }),
+        label,
+      ]),
+      el('div', { class: 'spgem-preview-stage' }, [
+        el('span', { class: 'spgem-preview-orb orb-a', 'aria-hidden': 'true' }),
+        el('span', { class: 'spgem-preview-orb orb-b', 'aria-hidden': 'true' }),
+        el('span', { class: 'spgem-preview-orb orb-c', 'aria-hidden': 'true' }),
+        pill,
+      ]),
+    ]);
+    nodes.settingsPreview = wrap;
+    nodes.settingsPreviewLabel = label;
+    return wrap;
+  }
+
   ui.openSettings = () => {
     if (!nodes.settings) nodes.settings = makeSheet('spgem-sheet-settings');
+    if (nodes.settingsUnsub) {
+      nodes.settingsUnsub();
+      nodes.settingsUnsub = null;
+    }
     const card = nodes.settings.card;
     card.textContent = '';
     const settings = Spgem.settings;
     const value = () => settings.value;
 
     /* La tarjeta no baja por su cuenta: es una columna con la cabecera fija
-     * arriba y el cuerpo que baja. Antes bajaba la tarjeta entera, y como es mas
-     * alta que la pantalla, la cabecera ("Interfaz" y la X) se quedaba fuera de
-     * la vista y no habia manera de subir hasta ella. */
+     * arriba, la vista previa, las pestanas y el cuerpo que baja. */
     card.appendChild(
       el('div', { class: 'spgem-head' }, [
-        el('div', { class: 'spgem-head-title', text: 'Interfaz' }),
+        el('div', { class: 'spgem-head-title', text: 'Personalización' }),
         iconButton('close', 'Cerrar', () => close('spgem-sheet-settings')),
       ])
     );
+    card.appendChild(buildSettingsPreview());
 
-    /* Todo lo demas vive aqui dentro y es lo unico que baja. */
+    const tablist = el('div', { class: 'spgem-settings-tabs', role: 'tablist', 'aria-label': 'Secciones de personalización' });
+    const panels = {};
+    const tabButtons = {};
     const body = el('div', { class: 'spgem-sheet-body', id: 'spgem-settings-body' });
+
+    for (const def of SETTINGS_TABS) {
+      const button = el('button', {
+        type: 'button',
+        class: 'spgem-settings-tab',
+        role: 'tab',
+        id: 'spgem-tab-' + def.id,
+        'aria-controls': 'spgem-settings-' + def.id,
+        'aria-selected': def.id === settingsTabId ? 'true' : 'false',
+        tabindex: def.id === settingsTabId ? '0' : '-1',
+        text: def.label,
+      });
+      tabButtons[def.id] = button;
+      tablist.appendChild(button);
+      const panel = el('section', {
+        class: 'spgem-settings-panel',
+        role: 'tabpanel',
+        id: 'spgem-settings-' + def.id,
+        'aria-labelledby': 'spgem-tab-' + def.id,
+        hidden: def.id !== settingsTabId,
+      });
+      panels[def.id] = panel;
+      body.appendChild(panel);
+    }
+
+    const selectTab = (id, focus) => {
+      if (!panels[id]) return;
+      settingsTabId = id;
+      for (const def of SETTINGS_TABS) {
+        const active = def.id === id;
+        tabButtons[def.id].classList.toggle('is-on', active);
+        tabButtons[def.id].setAttribute('aria-selected', active ? 'true' : 'false');
+        tabButtons[def.id].tabIndex = active ? 0 : -1;
+        panels[def.id].hidden = !active;
+      }
+      body.scrollTop = 0;
+      if (focus) tabButtons[id].focus();
+    };
+
+    for (const def of SETTINGS_TABS) {
+      const button = tabButtons[def.id];
+      button.addEventListener('click', () => selectTab(def.id, false));
+      button.addEventListener('keydown', (event) => {
+        const index = SETTINGS_TABS.findIndex((item) => item.id === settingsTabId);
+        let next = null;
+        if (event.key === 'ArrowRight') next = (index + 1) % SETTINGS_TABS.length;
+        else if (event.key === 'ArrowLeft') next = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = SETTINGS_TABS.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        selectTab(SETTINGS_TABS[next].id, true);
+      });
+    }
+
+    card.appendChild(tablist);
     card.appendChild(body);
 
+    const appearance = panels.appearance;
+    const navigation = panels.navigation;
+    const playback = panels.playback;
+
+    /* ---------------------------------------------------------- Apariencia -- */
     const presets = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Presets' });
     const presetLabels = {
       balanced: 'Equilibrado',
@@ -549,11 +885,10 @@
       });
       presets.appendChild(button);
     }
-    body.appendChild(field('Preset', presets));
-
-    body.appendChild(
+    appearance.appendChild(field('Preset', presets));
+    appearance.appendChild(
       field(
-        'Extension',
+        'Extensión',
         segmented(
           [
             { value: 'on', label: 'Encendida' },
@@ -565,44 +900,26 @@
       )
     );
 
-    body.appendChild(section('Apariencia'));
-    body.appendChild(toggle('Modo AMOLED', () => value().amoled === true, (next) => settings.set({ amoled: next })));
-
-    body.appendChild(
-      field(
-        'Vista',
-        segmented(
-          [
-            { value: 'mobile', label: 'App movil' },
-            { value: 'desktop', label: 'Escritorio' },
-            { value: 'classic', label: 'Clasica' },
-          ],
-          () => value().mode,
-          (next) => settings.set({ mode: next })
-        )
-      )
-    );
-
-    body.appendChild(
+    appearance.appendChild(section('Cristal y color'));
+    appearance.appendChild(toggle('Modo AMOLED', () => value().amoled === true, (next) => settings.set({ amoled: next })));
+    appearance.appendChild(
       field(
         'Cristal',
         segmented(
           [
             { value: 'glass', label: 'Completo' },
             { value: 'lite', label: 'Ligero' },
-            { value: 'solid', label: 'Solido' },
+            { value: 'solid', label: 'Sólido' },
           ],
           () => value().style,
           (next) => settings.set({ style: next })
         )
       )
     );
-
-    body.appendChild(slider('Profundidad', 60, 140, 5, () => value().depth, (next) => settings.set({ depth: next })));
-    body.appendChild(slider('Desenfoque', 0, 140, 5, () => value().blur, (next) => settings.set({ blur: next })));
-    body.appendChild(slider('Opacidad del vidrio', 60, 140, 5, () => value().alpha, (next) => settings.set({ alpha: next })));
-
-    body.appendChild(
+    appearance.appendChild(slider('Profundidad', 60, 140, 5, () => value().depth, (next) => settings.set({ depth: next })));
+    appearance.appendChild(slider('Desenfoque', 0, 140, 5, () => value().blur, (next) => settings.set({ blur: next })));
+    appearance.appendChild(slider('Opacidad del vidrio', 60, 140, 5, () => value().alpha, (next) => settings.set({ alpha: next })));
+    appearance.appendChild(
       field(
         'Tinte',
         segmented(
@@ -615,24 +932,12 @@
         )
       )
     );
-    body.appendChild(
+    appearance.appendChild(
       slider('Fuerza del tinte', 0, 140, 5, () => value().tintStrength, (next) => settings.set({ tintStrength: next }))
     );
-
-    body.appendChild(slider('Tamano del texto', 90, 130, 5, () => value().textSize, (next) => settings.set({ textSize: next })));
-    body.appendChild(
-      slider('Legibilidad', 100, 160, 5, () => value().legibility, (next) => settings.set({ legibility: next }))
-    );
-
-    body.appendChild(section('Diseño'));
-
-    body.appendChild(
-      toggle('Capsula del reproductor', () => value().player !== false, (next) => settings.set({ player: next }))
-    );
-
-    body.appendChild(
+    appearance.appendChild(
       field(
-        'Densidad',
+        'Densidad de la cápsula',
         segmented(
           [
             { value: 'compact', label: 'Compacta' },
@@ -645,38 +950,53 @@
       )
     );
 
-    body.appendChild(
+    appearance.appendChild(section('Texto y movimiento'));
+    appearance.appendChild(slider('Tamaño del texto', 90, 130, 5, () => value().textSize, (next) => settings.set({ textSize: next })));
+    appearance.appendChild(
+      slider('Legibilidad', 100, 160, 5, () => value().legibility, (next) => settings.set({ legibility: next }))
+    );
+    appearance.appendChild(toggle('Movimiento', () => value().motion !== false, (next) => settings.set({ motion: next })));
+    appearance.appendChild(el('div', { class: 'spgem-note', text: 'El movimiento reducido del sistema también se respeta y apaga las animaciones.' }));
+
+    /* --------------------------------------------------------- Navegación -- */
+    navigation.appendChild(section('Vista'));
+    navigation.appendChild(
       field(
-        'Controles',
+        'Vista',
+        segmented(
+          [
+            { value: 'mobile', label: 'App móvil' },
+            { value: 'desktop', label: 'Escritorio' },
+            { value: 'classic', label: 'Clásica' },
+          ],
+          () => value().mode,
+          (next) => settings.set({ mode: next })
+        )
+      )
+    );
+    navigation.appendChild(
+      toggle('Cápsula del reproductor', () => value().player !== false, (next) => settings.set({ player: next }))
+    );
+    navigation.appendChild(
+      field(
+        'Controles de la cápsula',
         segmented(
           [
             { value: 'full', label: 'Completos' },
-            { value: 'simple', label: 'Minimos' },
+            { value: 'simple', label: 'Mínimos' },
           ],
           () => value().controls,
           (next) => settings.set({ controls: next })
         )
       )
     );
-
-    body.appendChild(
-      toggle('Gestos en la capsula', () => value().gestures !== false, (next) => settings.set({ gestures: next }))
+    navigation.appendChild(
+      toggle('Gestos en la cápsula', () => value().gestures !== false, (next) => settings.set({ gestures: next }))
     );
 
-    body.appendChild(section('Solo música'));
-
-    body.appendChild(
-      toggle('Solo música', () => value().music === true, (next) => settings.set({ music: next }))
-    );
-
-    body.appendChild(
-      toggle('Corazón clásico', () => value().heart === true, (next) => settings.set({ heart: next }))
-    );
-
-    body.appendChild(section('Atajos de teclado'));
-
-    body.appendChild(toggle('Atajos', () => value().keys !== false, (next) => settings.set({ keys: next })));
-    body.appendChild(el('div', { class: 'spgem-note', text: 'Usa Alt + Mayús y la letra elegida. Las flechas y los atajos de Spotify no se cambian.' }));
+    navigation.appendChild(section('Atajos de teclado'));
+    navigation.appendChild(toggle('Atajos', () => value().keys !== false, (next) => settings.set({ keys: next })));
+    navigation.appendChild(el('div', { class: 'spgem-note', text: 'Usa Alt + Mayús y la letra elegida. Las flechas y los atajos de Spotify no se cambian.' }));
     const actions = { play: 'Reproducir / pausar', prev: 'Anterior', next: 'Siguiente', like: 'Guardar', shuffle: 'Aleatorio', repeat: 'Repetir', queue: 'Cola', mute: 'Silenciar' };
     for (const [action, label] of Object.entries(actions)) {
       const input = el('input', { type: 'text', maxlength: '1', value: value().keymap[action], 'aria-label': 'Tecla para ' + label, style: 'width:3em;text-align:center;background:#222;color:white;border:1px solid #777;border-radius:8px;padding:8px;' });
@@ -693,10 +1013,24 @@
         input.value = key;
       });
       input.addEventListener('input', () => input.setCustomValidity(''));
-      body.appendChild(field(label, input));
+      navigation.appendChild(field(label, input));
     }
+    nodes.navigationPanel = el('div');
+    navigation.appendChild(nodes.navigationPanel);
 
-    body.appendChild(section('Temporizador de sueño'));
+    /* -------------------------------------------------------- Reproducción -- */
+    playback.appendChild(section('Música'));
+    playback.appendChild(toggle('Solo música', () => value().music === true, (next) => settings.set({ music: next })));
+    playback.appendChild(toggle('Corazón clásico', () => value().heart === true, (next) => settings.set({ heart: next })));
+
+    playback.appendChild(section('Bloqueo de repeticiones'));
+    nodes.repeatPanel = el('div');
+    playback.appendChild(nodes.repeatPanel);
+
+    nodes.localPanel = el('div');
+    playback.appendChild(nodes.localPanel);
+
+    playback.appendChild(section('Temporizador de sueño'));
     const timerStatus = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
     const timerButtons = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Temporizador de sueño' });
     for (const minutes of [15, 30, 60, 0]) {
@@ -710,32 +1044,25 @@
     const endQueueButton = el('button', { type: 'button', class: 'spgem-seg-item', text: 'Al final de la cola' });
     endQueueButton.addEventListener('click', sleepAtQueueEnd);
     timerButtons.appendChild(endQueueButton);
-    body.appendChild(timerButtons);
-    body.appendChild(timerStatus);
-    body.appendChild(el('div', { class: 'spgem-note', text: 'El temporizador de cola solo se activa si Spotify expone todas las filas y su recuento total y la última canción es inequívoca; la cola debe permanecer abierta. Mantén la pestaña visible y la extensión encendida.' }));
+    playback.appendChild(timerButtons);
+    playback.appendChild(timerStatus);
+    playback.appendChild(el('div', { class: 'spgem-note', text: 'El temporizador de cola solo se activa si Spotify expone todas las filas y su recuento total y la última canción es inequívoca; la cola debe permanecer abierta. Mantén la pestaña visible y la extensión encendida.' }));
     nodes.timerStatus = timerStatus;
-    body.appendChild(section('Cola visible'));
+
+    playback.appendChild(section('Cola visible'));
     const queueStatus = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
     nodes.queueStatus = queueStatus;
-    body.appendChild(queueStatus);
-    const queueButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Abrir cola de Spotify' });
+    playback.appendChild(queueStatus);
+    const queueButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Abrir cola' });
     queueButton.addEventListener('click', () => {
       if (Spgem.layout && Spgem.layout.openQueue()) close('spgem-sheet-settings');
     });
-    body.appendChild(queueButton);
-    nodes.localPanel = el('div');
-    body.appendChild(nodes.localPanel);
-    paintLocalPanel();
-    paintExtras();
+    playback.appendChild(queueButton);
 
-    body.appendChild(section('Accesibilidad y rendimiento'));
-
-    body.appendChild(toggle('Movimiento', () => value().motion !== false, (next) => settings.set({ motion: next })));
-
+    /* ---------------------------------------------------- Pie del panel -- */
     const report = el('pre', { class: 'spgem-report', id: 'spgem-report', text: '' });
     report.style.display = 'none';
     nodes.report = report;
-
     const footer = el('div', { class: 'spgem-footer' }, [
       el('button', { type: 'button', class: 'spgem-btn' }, [
         icon('list', 18),
@@ -744,7 +1071,6 @@
       el('button', { type: 'button', class: 'spgem-btn' }, [el('span', { text: 'Restablecer' })]),
     ]);
     const [reportButton, resetButton] = footer.children;
-
     reportButton.addEventListener('click', () => {
       if (report.style.display !== 'none') {
         report.style.display = 'none';
@@ -754,24 +1080,29 @@
       report.style.display = 'block';
       report.scrollTop = 0;
     });
-
     resetButton.addEventListener('click', () => {
       settings.reset();
       ui.openSettings();
     });
-
     body.appendChild(footer);
     body.appendChild(report);
     body.appendChild(
       el('div', {
         class: 'spgem-note',
         text:
-          'Los mismos ajustes estan en el icono de la extension en Orion. ' +
-          'Ligero deja el desenfoque en la capsula y en la lente. ' +
-          'Abre Spotify con el sitio de escritorio: en Orion, menu de la pagina, Version de escritorio.',
+          'Los mismos ajustes están en el icono de la extensión en Orion. ' +
+          'Ligero deja el desenfoque en la cápsula y en la lente. ' +
+          'Abre Spotify con el sitio de escritorio: en Orion, menú de la página, Versión de escritorio.',
       })
     );
 
+    syncSettingsPreview(value());
+    nodes.settingsUnsub = settings.subscribe((next) => syncSettingsPreview(next));
+    selectTab(settingsTabId, false);
+    paintRepeatPanel();
+    paintLocalPanel();
+    paintNavigationPanel();
+    paintExtras();
     open('spgem-sheet-settings');
   };
 
@@ -779,97 +1110,348 @@
   /* Reproductor a pantalla completa                                    */
   /* ------------------------------------------------------------------ */
 
+  let playerReturnFocus = null;
+  let playerView = null;
+  let playerViewToken = 0;
+  let playerScrubbing = false;
+  let playerPendingPct = 0;
+  let playerPendingAt = 0;
+  let playerPendingUntil = 0;
+  let playerLastSeekPct = NaN;
+  let playerLastSeekAt = 0;
+  let playerTrackKey = '';
+
+  function syncPlayerSoon() {
+    for (const delay of [70, 260, 700]) {
+      window.setTimeout(() => {
+        if (Spgem.layout && Spgem.layout.syncTrack) Spgem.layout.syncTrack();
+        if (nodes.player && nodes.player.wrap.style.display === 'flex') paintPlayer();
+      }, delay);
+    }
+  }
+
+  function captureView() {
+    const scrolled = [];
+    const seen = new Set();
+    const add = (node) => {
+      if (!node || seen.has(node) || Spgem.isOwn(node)) return;
+      seen.add(node);
+      if (node.scrollTop || node.scrollLeft) {
+        scrolled.push({ node, top: node.scrollTop, left: node.scrollLeft });
+      }
+    };
+    add(document.scrollingElement);
+    add(document.documentElement);
+    add(document.body);
+    const main = Spgem.app && Spgem.app.parts && Spgem.app.parts.main;
+    add(main);
+    if (main && main.querySelectorAll) {
+      for (const node of main.querySelectorAll('*')) {
+        if (node.scrollTop || node.scrollLeft) add(node);
+      }
+    }
+    for (const root of document.querySelectorAll('[data-spgem-root], [data-spgem-area="main"], [data-spgem-desk="main"], main, [role="main"]')) {
+      add(root);
+      if (!main && root.querySelectorAll) {
+        for (const node of root.querySelectorAll('*')) {
+          if (node.scrollTop || node.scrollLeft) add(node);
+        }
+      }
+    }
+    if (!main) {
+      for (const node of document.querySelectorAll('div,section')) {
+        if (node.scrollTop || node.scrollLeft) add(node);
+      }
+    }
+    return { scrolled, x: window.scrollX, y: window.scrollY };
+  }
+
+  function restoreView(view) {
+    if (!view) return;
+    if (Number.isFinite(view.x) && Number.isFinite(view.y)) window.scrollTo(view.x, view.y);
+    for (const item of view.scrolled) {
+      if (!item.node || !item.node.isConnected) continue;
+      if (item.node.scrollTop !== item.top) item.node.scrollTop = item.top;
+      if (item.node.scrollLeft !== item.left) item.node.scrollLeft = item.left;
+    }
+  }
+
+  function closePlayer() {
+    const wrap = nodes.player && nodes.player.wrap;
+    if (!wrap || wrap.style.display === 'none') return;
+    wrap.style.display = 'none';
+    const view = playerView;
+    const target = playerReturnFocus;
+    const token = playerViewToken;
+    playerView = null;
+    playerReturnFocus = null;
+    playerScrubbing = false;
+    playerPendingUntil = 0;
+    const restore = () => {
+      if (token !== playerViewToken) return;
+      if (wrap.style.display === 'flex') return;
+      restoreView(view);
+      const current = document.activeElement;
+      const canTakeFocus = !current || current === document.body || current === document.documentElement || wrap.contains(current);
+      if (canTakeFocus && target && target.isConnected && typeof target.focus === 'function') {
+        try {
+          target.focus({ preventScroll: true });
+        } catch (error) {
+          /* el elemento de origen ya no se puede enfocar */
+        }
+      }
+    };
+    restore();
+    window.requestAnimationFrame(restore);
+    window.setTimeout(restore, 45);
+  }
+
+  function playerTotal() {
+    const track = currentTrack();
+    return Number.isFinite(track.dur) && track.dur > 0 ? track.dur : 0;
+  }
+
+  function paintPlayerSeekValue(pct) {
+    const value = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
+    const range = nodes.player && nodes.player.range;
+    const cur = nodes.player && nodes.player.cur;
+    const dur = nodes.player && nodes.player.dur;
+    const track = currentTrack();
+    const total = playerTotal();
+    const currentText = total > 0 ? formatTime((total * value) / 100) : formatTime(track.cur);
+    const durationText = formatTime(track.dur);
+    if (cur && cur.textContent !== currentText) cur.textContent = currentText;
+    if (dur && dur.textContent !== durationText) dur.textContent = durationText;
+    if (range) {
+      if (Math.abs(Number(range.value) - value) > 0.05) range.value = String(value);
+      range.style.setProperty('--spgem-seek', value + '%');
+      range.setAttribute('aria-valuetext', currentText + ' de ' + durationText);
+    }
+  }
+
+  function paintPlayerProgress() {
+    if (!nodes.player || !nodes.player.wrap || nodes.player.wrap.style.display !== 'flex') return;
+    const range = nodes.player.range;
+    if (!range) return;
+    if (playerScrubbing) {
+      paintPlayerSeekValue(Number(range.value) || 0);
+      return;
+    }
+    const track = currentTrack();
+    const total = playerTotal();
+    const actual = Spgem.layout && Spgem.layout.progressPercent
+      ? Spgem.layout.progressPercent()
+      : track.pct === null || track.pct === undefined ? 0 : Math.max(0, Math.min(100, track.pct));
+    let shown = actual;
+    const now = performance.now();
+    if (playerPendingUntil) {
+      if (Math.abs(actual - playerPendingPct) < 2.5) {
+        playerPendingUntil = 0;
+      } else if (now < playerPendingUntil) {
+        shown = playerPendingPct;
+        if (track.playing && total > 0) {
+          shown = Math.min(100, shown + ((now - playerPendingAt) / 1000 / total) * 100);
+        }
+      } else {
+        playerPendingUntil = 0;
+      }
+    }
+    paintPlayerSeekValue(shown);
+  }
+
   ui.openPlayer = () => {
+    if (nodes.player && nodes.player.wrap.style.display === 'flex') {
+      paintPlayer();
+      return;
+    }
     if (!nodes.player) nodes.player = makeSheet('spgem-sheet-player');
     const card = nodes.player.card;
+    const wrap = nodes.player.wrap;
+    playerReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    playerView = captureView();
+    playerViewToken += 1;
+    playerScrubbing = false;
+    playerPendingUntil = 0;
+    playerLastSeekPct = NaN;
+    playerLastSeekAt = 0;
+    playerTrackKey = '';
     card.textContent = '';
 
-    card.appendChild(el('div', { class: 'spgem-grip' }));
-    card.appendChild(
-      el('div', { class: 'spgem-head' }, [
-        el('div', { class: 'spgem-head-title', text: 'Reproduciendo' }),
-        iconButton('down', 'Bajar', () => close('spgem-sheet-player')),
-      ])
-    );
-
-    const art = el('img', { class: 'spgem-full-art', id: 'spgem-full-art', alt: '' });
-    const title = el('div', { class: 'spgem-full-title', id: 'spgem-full-title', text: '' });
+    const art = el('img', {
+      class: 'spgem-full-art',
+      id: 'spgem-full-art',
+      alt: 'Portada de la canción',
+      draggable: 'false',
+    });
+    const title = el('h2', { class: 'spgem-full-title', id: 'spgem-full-title', text: '' });
     const artist = el('div', { class: 'spgem-full-artist', id: 'spgem-full-artist', text: '' });
 
-    const fill = el('div', { class: 'spgem-full-fill', id: 'spgem-full-fill' });
-    const bar = el('div', { class: 'spgem-full-bar', id: 'spgem-full-bar', role: 'slider', 'aria-label': 'Progreso' }, [fill]);
-    bar.addEventListener('click', (event) => {
-      const rect = bar.getBoundingClientRect();
-      if (!rect.width) return;
-      const pct = Math.min(100, Math.max(0, ((event.clientX - rect.left) / rect.width) * 100));
-      if (Spgem.layout) Spgem.layout.seek(pct);
+    const cur = el('span', { id: 'spgem-full-cur', text: '0:00' });
+    const dur = el('span', { id: 'spgem-full-dur', text: '0:00' });
+    const range = el('input', {
+      type: 'range',
+      class: 'spgem-full-range',
+      id: 'spgem-full-range',
+      min: '0',
+      max: '100',
+      step: '0.1',
+      value: '0',
+      'aria-label': 'Posición de la canción',
     });
 
-    const times = el('div', { class: 'spgem-times' }, [
-      el('span', { id: 'spgem-full-cur', text: '0:00' }),
-      el('span', { id: 'spgem-full-dur', text: '0:00' }),
-    ]);
+    const commitSeek = (pct) => {
+      const value = Math.max(0, Math.min(100, Number(pct) || 0));
+      const now = performance.now();
+      if (Math.abs(value - playerLastSeekPct) < 0.05 && now - playerLastSeekAt < 250) return true;
+      if (!Spgem.layout || !Spgem.layout.seek || !Spgem.layout.seek(value)) return false;
+      playerLastSeekPct = value;
+      playerLastSeekAt = now;
+      playerPendingPct = value;
+      playerPendingAt = now;
+      playerPendingUntil = now + 1400;
+      paintPlayerSeekValue(value);
+      return true;
+    };
 
-    const playButton = iconButton('play', 'Reproducir o pausar', () => {
+    range.addEventListener('pointerdown', () => {
+      if (!range.disabled) playerScrubbing = true;
+    });
+    range.addEventListener('input', () => {
+      const value = Math.max(0, Math.min(100, Number(range.value) || 0));
+      paintPlayerSeekValue(value);
+      if (!playerScrubbing) commitSeek(value);
+    });
+    range.addEventListener('change', () => {
+      playerScrubbing = false;
+      commitSeek(Number(range.value) || 0);
+    });
+    const finishScrub = () => {
+      if (!playerScrubbing) return;
+      playerScrubbing = false;
+      commitSeek(Number(range.value) || 0);
+    };
+    range.addEventListener('pointerup', finishScrub);
+    range.addEventListener('lostpointercapture', finishScrub);
+    range.addEventListener('pointercancel', () => {
+      if (!playerScrubbing) return;
+      playerScrubbing = false;
+      playerPendingUntil = 0;
+      paintPlayer();
+    });
+
+    const times = el('div', { class: 'spgem-times' }, [cur, dur]);
+    const seekBox = el('div', { class: 'spgem-full-seek' }, [range, times]);
+
+    const playButton = iconButton('play', 'Reproducir', () => {
       if (Spgem.layout) Spgem.layout.control('play');
+      syncPlayerSoon();
     }, 'spgem-primary');
     playButton.id = 'spgem-full-play';
 
     const controls = el('div', { class: 'spgem-full-controls' }, [
       iconButton('prev', 'Anterior', () => {
         if (Spgem.layout) Spgem.layout.control('prev');
+        syncPlayerSoon();
       }),
       playButton,
       iconButton('next', 'Siguiente', () => {
         if (Spgem.layout) Spgem.layout.control('next');
+        syncPlayerSoon();
       }),
     ]);
 
-    card.appendChild(art);
-    card.appendChild(title);
-    card.appendChild(artist);
-    card.appendChild(bar);
-    card.appendChild(times);
-    card.appendChild(controls);
-    const snooze = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Snooze local' });
-    for (const [kind, label] of [['track', 'Saltar canción 24 h'], ['artist', 'Saltar artista 24 h']]) {
+    const head = el('div', { class: 'spgem-player-head' }, [
+      el('span', { class: 'spgem-player-kicker', text: 'Reproduciendo' }),
+      iconButton('down', 'Volver a la vista anterior', closePlayer, 'spgem-player-close'),
+    ]);
+
+    const snooze = el('div', { class: 'spgem-seg spgem-seg-wrap', role: 'group', 'aria-label': 'Silencio local' });
+    for (const [kind, label] of [['track', 'Silenciar canción 24 h'], ['artist', 'Silenciar artista 24 h']]) {
       const button = el('button', { type: 'button', class: 'spgem-seg-item', text: label });
-      button.addEventListener('click', () => { snoozeCurrent(kind); status.textContent = extraMessage; });
+      button.addEventListener('click', () => {
+        snoozeCurrent(kind);
+        const note = document.getElementById('spgem-player-status');
+        if (note) note.textContent = extraMessage;
+      });
       snooze.appendChild(button);
     }
-    const status = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
-    card.appendChild(snooze);
-    card.appendChild(status);
 
-    if (Spgem.app && Spgem.app.parts && Spgem.app.parts.right) {
+    const more = el('details', { class: 'spgem-player-more' }, [
+      el('summary', { text: 'Más opciones' }),
+      snooze,
+    ]);
+
+    if (Spgem.layout) {
       const queue = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide' }, [
         icon('list', 18),
-        el('span', { text: 'Cola y dispositivos' }),
+        el('span', { text: 'Cola' }),
       ]);
       queue.addEventListener('click', () => {
         if (Spgem.layout) Spgem.layout.toggleRight();
       });
-      card.appendChild(queue);
+      more.appendChild(queue);
     }
 
+    const status = el('div', { class: 'spgem-note', id: 'spgem-player-status', 'aria-live': 'polite' });
+    const panel = el('div', { class: 'spgem-player-panel' }, [
+      head,
+      title,
+      artist,
+      seekBox,
+      controls,
+      more,
+      status,
+    ]);
+
+    card.appendChild(el('div', { class: 'spgem-grip', 'aria-hidden': 'true' }));
+    card.appendChild(art);
+    card.appendChild(panel);
+    nodes.player.range = range;
+    nodes.player.cur = cur;
+    nodes.player.dur = dur;
+    nodes.player.art = art;
+    nodes.player.title = title;
+    nodes.player.artist = artist;
+    nodes.player.play = playButton;
     open('spgem-sheet-player');
+    if (Spgem.layout && Spgem.layout.syncTrack) Spgem.layout.syncTrack();
     paintPlayer();
+
+    window.requestAnimationFrame(() => {
+      if (nodes.player && nodes.player.wrap.style.display === 'flex') {
+        const current = document.activeElement;
+        if (current && nodes.player.wrap.contains(current)) return;
+        try {
+          nodes.player.wrap.focus({ preventScroll: true });
+        } catch (error) {
+          /* el foco no cambia el desplazamiento de la vista anterior */
+        }
+      }
+    });
   };
 
   const paintPlayer = () => {
     if (!nodes.player) return;
-    const track = (Spgem.app && Spgem.app.track) || {};
-    const art = document.getElementById('spgem-full-art');
-    const title = document.getElementById('spgem-full-title');
-    const artist = document.getElementById('spgem-full-artist');
-    const fill = document.getElementById('spgem-full-fill');
-    const cur = document.getElementById('spgem-full-cur');
-    const dur = document.getElementById('spgem-full-dur');
-    const play = document.getElementById('spgem-full-play');
+    const wrap = nodes.player.wrap;
+    if (!wrap || wrap.style.display !== 'flex') return;
+    const track = currentTrack();
+    const playerIdentity = JSON.stringify([track.id || '', track.title || '', track.artist || '']);
+    if (playerIdentity !== playerTrackKey) {
+      playerTrackKey = playerIdentity;
+      playerScrubbing = false;
+      playerPendingUntil = 0;
+      playerLastSeekPct = NaN;
+      playerLastSeekAt = 0;
+    }
+    const art = nodes.player.art;
+    const title = nodes.player.title;
+    const artist = nodes.player.artist;
+    const play = nodes.player.play;
 
     if (art) {
       if (track.cover) {
-        art.src = track.cover;
+        if (art.getAttribute('src') !== track.cover) art.src = track.cover;
+        art.alt = track.title ? 'Portada de ' + track.title : 'Portada del álbum';
         art.style.display = 'block';
       } else {
         art.removeAttribute('src');
@@ -878,21 +1460,299 @@
     }
     if (title) title.textContent = track.title || 'Nada sonando';
     if (artist) artist.textContent = track.artist || '';
-    if (fill) {
-      const pct = Spgem.layout && Spgem.layout.progressPercent
-        ? Spgem.layout.progressPercent()
-        : track.pct === null || track.pct === undefined ? 0 : Math.max(0, Math.min(100, track.pct));
-      fill.style.transform = 'scaleX(' + (pct / 100) + ')';
-    }
-    if (cur) cur.textContent = formatTime(track.cur);
-    if (dur) dur.textContent = formatTime(track.dur);
+    const tint = Spgem.layout && Spgem.layout.coverTint ? Spgem.layout.coverTint(track.cover) : '';
+    if (tint) wrap.style.setProperty('--spgem-player-tint', tint);
+    else wrap.style.removeProperty('--spgem-player-tint');
     if (play) {
-      play.textContent = '';
-      play.appendChild(icon(track.playing ? 'pause' : 'play', 26));
+      const state = track.playing ? 'pause' : 'play';
+      const label = track.playing ? 'Pausar' : 'Reproducir';
+      if (play.getAttribute('data-state') !== state) {
+        play.setAttribute('data-state', state);
+        play.textContent = '';
+        play.appendChild(icon(state, 28));
+      }
+      play.setAttribute('aria-label', label);
+      play.title = label;
     }
+    const range = nodes.player.range;
+    if (range) {
+      const seekable = !Spgem.layout || !Spgem.layout.canSeek ? true : Spgem.layout.canSeek();
+      range.disabled = !seekable;
+    }
+    paintPlayerProgress();
   };
 
+  /* ------------------------------------------------------------------ */
+  /* Cola de reproducción y temporizador                                */
+  /* ------------------------------------------------------------------ */
+
+  let queueReturnFocus = null;
+  let queueView = null;
+  let queueViewToken = 0;
+
+  function queueIsOpen() {
+    return !!(nodes.queue && nodes.queue.wrap && nodes.queue.wrap.style.display === 'flex');
+  }
+
+  function buildQueueSheet() {
+    if (nodes.queue) return;
+    const sheet = makeSheet('spgem-sheet-queue');
+    const card = sheet.card;
+    const header = el('div', { class: 'spgem-queue-head' }, [
+      el('div', { class: 'spgem-queue-heading' }, [
+        el('span', { class: 'spgem-queue-kicker', text: 'Reproducción' }),
+        el('h2', { class: 'spgem-queue-title', text: 'Cola' }),
+      ]),
+      iconButton('close', 'Cerrar cola', () => closeQueue(), 'spgem-queue-close'),
+    ]);
+    const nowArt = el('img', { class: 'spgem-queue-now-art', alt: '', draggable: 'false' });
+    const nowTitle = el('div', { class: 'spgem-queue-now-title', text: 'Nada sonando' });
+    const nowArtist = el('div', { class: 'spgem-queue-now-artist', text: '' });
+    const nowBox = el('div', { class: 'spgem-queue-now' }, [
+      nowArt,
+      el('div', { class: 'spgem-queue-now-meta' }, [
+        el('span', { class: 'spgem-queue-now-label', text: 'Canción actual' }),
+        nowTitle,
+        nowArtist,
+      ]),
+    ]);
+    const timerState = el('span', { class: 'spgem-queue-timer-state', text: 'Desactivado' });
+    const timerStatus = el('div', { class: 'spgem-queue-timer-status', 'aria-live': 'polite' });
+    const timerHint = el('div', { class: 'spgem-queue-timer-hint' });
+    const endButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Pausar al final de la cola' });
+    const cancelButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Cancelar temporizador' });
+    const timerBox = el('section', { class: 'spgem-queue-timer', 'aria-label': 'Temporizador' }, [
+      el('div', { class: 'spgem-queue-timer-head' }, [
+        el('span', { class: 'spgem-queue-timer-kicker', text: 'Temporizador' }),
+        timerState,
+      ]),
+      timerStatus,
+      timerHint,
+      el('div', { class: 'spgem-queue-timer-actions' }, [endButton, cancelButton]),
+    ]);
+    const listCount = el('span', { class: 'spgem-queue-list-count', text: '0' });
+    const listHead = el('div', { class: 'spgem-queue-list-head' }, [
+      el('span', { class: 'spgem-queue-list-title', text: 'A continuación' }),
+      listCount,
+    ]);
+    const list = el('div', { class: 'spgem-queue-list' });
+    const listEmpty = el('div', { class: 'spgem-queue-empty', text: 'Cargando la cola de Spotify…' });
+    const actionStatus = el('div', { class: 'spgem-queue-status', 'aria-live': 'polite' });
+    const note = el('div', { class: 'spgem-queue-note', text: 'Se muestran las canciones que Spotify ya cargó en la cola.' });
+    const body = el('div', { class: 'spgem-queue-body' }, [nowBox, timerBox, listHead, list, listEmpty, actionStatus, note]);
+    card.appendChild(header);
+    card.appendChild(body);
+
+    endButton.addEventListener('click', () => {
+      sleepAtQueueEnd();
+      paintQueue();
+    });
+    cancelButton.addEventListener('click', () => {
+      cancelSleep();
+      paintQueue();
+    });
+
+    nodes.queue = {
+      wrap: sheet.wrap,
+      card,
+      art: nowArt,
+      title: nowTitle,
+      artist: nowArtist,
+      timerState,
+      timerStatus,
+      timerHint,
+      endButton,
+      cancelButton,
+      listCount,
+      list,
+      listEmpty,
+      actionStatus,
+      signature: '',
+    };
+  }
+
+  function queueRow(item) {
+    const art = el('img', { class: 'spgem-queue-item-art', alt: '', draggable: 'false' });
+    if (item.cover) {
+      art.src = item.cover;
+      art.style.display = 'block';
+    } else {
+      art.style.display = 'none';
+    }
+    const info = el('div', { class: 'spgem-queue-item-info' }, [
+      el('div', { class: 'spgem-queue-item-title', text: item.title }),
+      el('div', { class: 'spgem-queue-item-meta', text: item.artist || 'Artista desconocido' }),
+    ]);
+    const time = el('span', { class: 'spgem-queue-item-time', text: Number.isFinite(item.seconds) ? formatTime(item.seconds) : '—' });
+    const next = el('button', {
+      type: 'button',
+      class: 'spgem-queue-item-next',
+      text: 'A continuación',
+      'aria-label': 'Reproducir ' + item.title + (item.artist ? ' de ' + item.artist : '') + ' a continuación',
+    });
+    next.addEventListener('click', async () => {
+      if (nodes.queue && nodes.queue.actionStatus) nodes.queue.actionStatus.textContent = 'Consultando las opciones nativas de Spotify…';
+      let message;
+      try {
+        message = Spgem.layout && Spgem.layout.playNextFromItem
+          ? await Spgem.layout.playNextFromItem(item)
+          : 'No se puede usar el menú nativo de Spotify.';
+      } catch (error) {
+        message = 'No se pudo usar el menú nativo de Spotify para esta canción.';
+      }
+      if (nodes.queue && nodes.queue.actionStatus) nodes.queue.actionStatus.textContent = message;
+      paintQueue();
+    });
+    return el('div', { class: 'spgem-queue-item' }, [art, info, time, next]);
+  }
+
+  function paintQueue() {
+    if (!queueIsOpen() || !Spgem.layout) return;
+    const q = nodes.queue;
+    const track = currentTrack();
+    if (q.art) {
+      if (track.cover) {
+        if (q.art.getAttribute('src') !== track.cover) q.art.src = track.cover;
+        q.art.style.display = 'block';
+      } else {
+        q.art.removeAttribute('src');
+        q.art.style.display = 'none';
+      }
+    }
+    if (q.title) q.title.textContent = track.title || 'Nada sonando';
+    if (q.artist) q.artist.textContent = track.artist || '';
+
+    const state = sleepState();
+    const endInfo = Spgem.layout.queueEndInfo
+      ? Spgem.layout.queueEndInfo()
+      : { ok: false, message: 'No se puede comprobar la cola en esta versión.' };
+    const endReady = !!(endInfo && endInfo.ok && endInfo.visible);
+    q.timerState.textContent = state.active
+      ? state.mode === 'queue' ? 'Fin de cola' : state.mode === 'time' ? 'Tiempo' : 'Final de canción'
+      : 'Desactivado';
+    q.timerState.classList.toggle('is-active', state.active);
+    q.timerStatus.textContent = state.text;
+    q.endButton.textContent = state.mode === 'queue' ? 'Fin de cola activo' : 'Pausar al final de la cola';
+    q.endButton.disabled = !endReady || state.mode === 'queue';
+    q.cancelButton.disabled = !state.active;
+    if (state.mode === 'queue') {
+      q.timerHint.textContent = endInfo.ok && endInfo.lastTitle
+        ? 'Última canción confirmada: ' + endInfo.lastTitle + (endInfo.lastArtist ? ' — ' + endInfo.lastArtist : '') + '.'
+        : 'Comprobando la última canción de la cola…';
+    } else if (endReady) {
+      q.timerHint.textContent = 'Listo: última canción identificada · ' + endInfo.lastTitle + (endInfo.lastArtist ? ' — ' + endInfo.lastArtist : '') + '.';
+    } else if (endInfo && endInfo.ok && !endInfo.visible) {
+      q.timerHint.textContent = 'Abre la cola de Spotify para confirmar la última canción.';
+    } else {
+      q.timerHint.textContent = (endInfo && endInfo.message) || 'No se pudo comprobar la última canción de la cola.';
+    }
+
+    const snap = Spgem.layout.queueSnapshot
+      ? Spgem.layout.queueSnapshot()
+      : { ok: false, visible: false, items: [], message: 'No se puede leer la cola en esta versión.' };
+    const items = snap && snap.ok ? snap.items : [];
+    if (q.listCount) q.listCount.textContent = String(items.length);
+    if (q.list) q.list.style.display = items.length ? 'flex' : 'none';
+    if (q.listEmpty) {
+      q.listEmpty.style.display = items.length ? 'none' : 'block';
+      const message = snap && snap.message ? snap.message : 'No hay canciones siguientes en la cola.';
+      if (q.listEmpty.textContent !== message) q.listEmpty.textContent = message;
+    }
+    const signature = items.map((item) => [item.token, item.id, item.title, item.artist, item.seconds, item.cover].join(':')).join('|');
+    if (signature !== q.signature) {
+      q.signature = signature;
+      q.list.textContent = '';
+      for (const item of items) q.list.appendChild(queueRow(item));
+    }
+  }
+
+  function openQueueUi() {
+    if (queueIsOpen()) {
+      paintQueue();
+      return true;
+    }
+    buildQueueSheet();
+    const wrap = nodes.queue.wrap;
+    queueReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    queueView = captureView();
+    queueViewToken += 1;
+    nodes.queue.signature = '';
+    if (nodes.queue.actionStatus) nodes.queue.actionStatus.textContent = '';
+    const nativeOpen = Spgem.layout && Spgem.layout.openNativeQueue ? Spgem.layout.openNativeQueue() : false;
+    HTML.setAttribute('data-spgem-queue-ui', 'open');
+    open('spgem-sheet-queue');
+    if (nodes.queue.actionStatus && !nativeOpen) {
+      nodes.queue.actionStatus.textContent = 'Spotify no expone el botón de cola en esta vista.';
+    }
+    paintQueue();
+    for (const delay of [120, 350, 800]) {
+      window.setTimeout(() => {
+        if (queueIsOpen()) paintQueue();
+      }, delay);
+    }
+    window.requestAnimationFrame(() => {
+      if (queueIsOpen()) {
+        const current = document.activeElement;
+        if (current && wrap.contains(current)) return;
+        try {
+          wrap.focus({ preventScroll: true });
+        } catch (error) {
+          /* el foco no cambia el desplazamiento de la vista anterior */
+        }
+      }
+    });
+    return true;
+  }
+
+  function toggleQueue() {
+    if (queueIsOpen()) {
+      closeQueue();
+      return true;
+    }
+    return openQueueUi();
+  }
+
+  function closeQueue() {
+    const wrap = nodes.queue && nodes.queue.wrap;
+    if (!wrap || wrap.style.display === 'none') return;
+    wrap.style.display = 'none';
+    if (Spgem.layout && Spgem.layout.closeNativeQueue) Spgem.layout.closeNativeQueue();
+    HTML.removeAttribute('data-spgem-queue-ui');
+    const view = queueView;
+    const target = queueReturnFocus;
+    const token = queueViewToken;
+    queueView = null;
+    queueReturnFocus = null;
+    const restore = () => {
+      if (token !== queueViewToken) return;
+      if (wrap.style.display === 'flex') return;
+      restoreView(view);
+      const current = document.activeElement;
+      const canTakeFocus = !current || current === document.body || current === document.documentElement || wrap.contains(current);
+      if (canTakeFocus && target && target.isConnected && typeof target.focus === 'function') {
+        try {
+          target.focus({ preventScroll: true });
+        } catch (error) {
+          /* el elemento de origen ya no se puede enfocar */
+        }
+      }
+    };
+    restore();
+    window.requestAnimationFrame(restore);
+    window.setTimeout(restore, 45);
+    window.setTimeout(checkSleep, 120);
+  }
+
+  ui.openQueue = openQueueUi;
+  ui.toggleQueue = toggleQueue;
+  ui.closeQueue = closeQueue;
+  ui.paintQueue = paintQueue;
+  ui.sleepState = sleepState;
+  ui.cancelSleep = cancelSleep;
+  ui.startQueueEnd = sleepAtQueueEnd;
+
   ui.paintPlayer = paintPlayer;
+  ui.paintPlayerProgress = paintPlayerProgress;
   ui.paintExtras = paintExtras;
   ui.checkSleep = checkSleep;
   ui.checkLocalFeatures = checkLocalFeatures;

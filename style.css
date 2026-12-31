@@ -640,53 +640,100 @@ html.spgem #spgem-progress-fill {
   transition: none;
 }
 
-/* Explorador plegable para las canciones cargadas de una playlist o Tus me gusta. */
+/* Explorador de canciones para playlists y Tus me gusta. */
 html.spgem .spgem-explorer {
   position: sticky;
-  top: 0;
-  z-index: 8;
+  top: 6px;
+  z-index: 30;
   box-sizing: border-box;
-  margin: 6px 10px 10px;
+  margin: 12px 12px 10px;
   border: 1px solid rgba(255, 255, 255, .12);
-  border-radius: 20px;
-  background:
-    radial-gradient(120% 100% at 18% 0%, rgba(var(--spgem-tint), .22), transparent 66%),
-    var(--spgem-glass-hard);
-  color: var(--spgem-ink);
-  -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * .8)) saturate(1.7);
-  backdrop-filter: blur(calc(var(--spgem-blur) * .8)) saturate(1.7);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .18);
+  border-radius: 18px;
+  background: var(--browse-paper, #171719);
+  color: #f4f4f5;
+  font-family: -apple-system, system-ui, sans-serif;
+  text-align: left;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
+  transition: margin .2s ease, border-radius .2s ease;
 }
 
 html.spgem .spgem-explorer-toggle {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
-  min-height: 42px;
+  min-height: 52px;
   padding: 8px 12px;
   border: 0;
   border-radius: inherit;
   background: transparent;
   color: inherit;
-  font: 650 13px/1.2 -apple-system, system-ui, sans-serif;
   text-align: left;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+html.spgem .spgem-explorer-toggle > svg {
+  flex: 0 0 auto;
+  color: #a1a1aa;
+}
+
+html.spgem .spgem-explorer-heading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html.spgem .spgem-explorer-title,
+html.spgem .spgem-explorer-hint {
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.spgem .spgem-explorer-title {
+  color: #f4f4f5;
+  font: 700 14px/1.2 -apple-system, system-ui, sans-serif;
+  letter-spacing: -.01em;
+}
+
+html.spgem .spgem-explorer-hint {
+  color: #a1a1aa;
+  font: 500 11px/1.25 -apple-system, system-ui, sans-serif;
 }
 
 html.spgem .spgem-explorer-count {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 22px;
-  margin-left: auto;
-  padding: 0 6px;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .12);
-  color: var(--spgem-ink-soft);
-  font-size: 11px;
+  background: rgba(255, 255, 255, .09);
+  color: #f4f4f5;
+  font: 650 12px/1 -apple-system, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+}
+
+html.spgem .spgem-explorer.is-compact {
+  margin-top: 6px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .36);
+}
+
+html.spgem .spgem-explorer.is-compact .spgem-explorer-toggle {
+  min-height: 46px;
+  padding-block: 5px;
+}
+
+html.spgem .spgem-explorer.is-compact .spgem-explorer-body {
+  display: none !important;
 }
 
 html.spgem .spgem-explorer-body[hidden] {
@@ -694,77 +741,128 @@ html.spgem .spgem-explorer-body[hidden] {
 }
 
 html.spgem .spgem-explorer-body {
-  padding: 0 10px 10px;
+  padding: 0 12px 12px;
 }
 
-html.spgem .spgem-explorer-search {
+html.spgem #spgem-explorer .spgem-explorer-search {
   box-sizing: border-box;
   width: 100%;
-  min-height: 38px !important;
-  padding: 0 11px !important;
-  border: 1px solid rgba(255, 255, 255, .14) !important;
+  min-height: 44px !important;
+  padding: 0 13px !important;
+  border: 1px solid rgba(255, 255, 255, .13) !important;
   border-radius: 12px !important;
-  background: rgba(255, 255, 255, .07) !important;
-  color: var(--spgem-ink) !important;
-  font: 15px/1.2 -apple-system, system-ui, sans-serif !important;
+  background: #232327 !important;
+  color: #f4f4f5 !important;
+  font: 16px/1.2 -apple-system, system-ui, sans-serif !important;
+  box-shadow: none !important;
+}
+
+html.spgem #spgem-explorer .spgem-explorer-search::placeholder {
+  color: #8f909a !important;
+}
+
+html.spgem #spgem-explorer .spgem-explorer-search:focus {
+  border-color: rgba(255, 255, 255, .48) !important;
+  background: #29292e !important;
 }
 
 html.spgem .spgem-explorer-filters {
   display: flex;
-  gap: 8px;
-  margin-top: 8px;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 html.spgem .spgem-explorer-bound {
   display: flex;
-  align-items: center;
-  gap: 6px;
   flex: 1 1 0;
+  flex-direction: column;
+  gap: 5px;
   min-width: 0;
-  color: var(--spgem-ink-soft);
-  font: 600 10px/1.2 -apple-system, system-ui, sans-serif;
-  text-transform: uppercase;
+  color: #a1a1aa;
+  font: 600 11px/1.2 -apple-system, system-ui, sans-serif;
 }
 
 html.spgem .spgem-explorer-duration {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 34px;
-  padding: 0 8px;
-  border: 1px solid rgba(255, 255, 255, .12);
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, .13);
   border-radius: 10px;
-  background: rgba(255, 255, 255, .07);
-  color: var(--spgem-ink);
+  background: #202024;
+  color: #f4f4f5;
   font: 16px/1 -apple-system, system-ui, sans-serif;
 }
 
-html.spgem [data-spgem-root] .spgem-explorer-toggle:focus-visible,
-html.spgem [data-spgem-root] .spgem-explorer-search:focus-visible,
-html.spgem [data-spgem-root] .spgem-explorer-duration:focus-visible,
-html.spgem [data-spgem-root] .spgem-explorer-track:focus-visible,
-html.spgem [data-spgem-root] .spgem-explorer-next:focus-visible {
-  outline: 2px solid rgba(var(--spgem-tint), .95) !important;
-  outline-offset: 2px;
+html.spgem .spgem-explorer-duration:focus {
+  border-color: rgba(255, 255, 255, .48);
+  outline: none;
 }
 
-html.spgem .spgem-explorer-summary,
-html.spgem .spgem-explorer-status,
-html.spgem .spgem-explorer-empty {
-  padding: 7px 2px 5px;
-  color: var(--spgem-ink-soft);
-  font: 11px/1.35 -apple-system, system-ui, sans-serif;
+html.spgem .spgem-explorer-toolbar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+html.spgem .spgem-explorer-summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #d4d4d8;
+  font: 600 12px/1.4 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-explorer-clear {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 10px;
+  background: #242428;
+  color: #f4f4f5;
+  font: 650 12px/1 -apple-system, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.spgem .spgem-explorer-clear:active {
+  background: #303036;
+}
+
+html.spgem .spgem-explorer-clear:disabled {
+  opacity: .4;
+  cursor: default;
+}
+
+html.spgem .spgem-explorer-scope {
+  margin-top: 6px;
+  color: #a1a1aa;
+  font: 500 11px/1.4 -apple-system, system-ui, sans-serif;
 }
 
 html.spgem .spgem-explorer-status {
-  color: var(--spgem-ink);
+  padding: 8px 2px 2px;
+  color: #e4e4e7;
+  font: 600 12px/1.4 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-explorer-empty {
+  padding: 12px 4px;
+  color: #a1a1aa;
+  font: 500 12px/1.45 -apple-system, system-ui, sans-serif;
 }
 
 html.spgem .spgem-explorer-results {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-height: 32vh;
+  gap: 2px;
+  max-height: min(38vh, 360px);
+  margin-top: 8px;
+  padding-right: 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -773,25 +871,43 @@ html.spgem .spgem-explorer-results {
 html.spgem .spgem-explorer-result {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   min-width: 0;
-  padding: 3px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, .045);
+  min-height: 54px;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  border-radius: 10px;
+}
+
+html.spgem .spgem-explorer-result:last-child {
+  border-bottom-color: transparent;
+}
+
+html.spgem .spgem-explorer-result:focus-within {
+  background: rgba(255, 255, 255, .055);
+}
+
+@media (hover: hover) {
+  html.spgem .spgem-explorer-result:hover {
+    background: rgba(255, 255, 255, .055);
+  }
 }
 
 html.spgem .spgem-explorer-track {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 2px;
+  justify-content: center;
+  gap: 3px;
   min-width: 0;
-  padding: 5px 6px;
+  min-height: 44px;
+  padding: 4px 6px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html.spgem .spgem-explorer-track-title,
@@ -803,23 +919,88 @@ html.spgem .spgem-explorer-track-meta {
 }
 
 html.spgem .spgem-explorer-track-title {
-  font: 600 12px/1.2 -apple-system, system-ui, sans-serif;
+  color: #f4f4f5;
+  font: 650 15px/1.3 -apple-system, system-ui, sans-serif;
+  letter-spacing: -.005em;
 }
 
 html.spgem .spgem-explorer-track-meta {
-  color: var(--spgem-ink-soft);
-  font: 10px/1.2 -apple-system, system-ui, sans-serif;
+  color: #a1a1aa;
+  font: 500 13px/1.3 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-explorer-track-time {
+  flex: 0 0 auto;
+  min-width: 40px;
+  color: #c4c4cc;
+  font: 600 13px/1 -apple-system, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 html.spgem .spgem-explorer-next {
   flex: 0 0 auto;
-  min-height: 34px;
-  padding: 0 9px;
-  border: 1px solid rgba(255, 255, 255, .12);
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, .14);
   border-radius: 9px;
-  background: rgba(255, 255, 255, .08);
-  color: var(--spgem-ink);
-  font: 600 10px/1 -apple-system, system-ui, sans-serif;
+  background: #242428;
+  color: #f4f4f5;
+  font: 650 12px/1 -apple-system, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.spgem .spgem-explorer-next:active {
+  background: #303036;
+}
+
+html.spgem #spgem-explorer :is(button, input):focus-visible {
+  outline: 2px solid var(--browse-focus, #fff8db) !important;
+  outline-offset: 2px;
+}
+
+html.spgem.spgem-still .spgem-explorer,
+html.spgem.spgem-still .spgem-explorer * {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.spgem .spgem-explorer,
+  html.spgem .spgem-explorer * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (min-width: 760px) {
+  html.spgem .spgem-explorer {
+    margin-inline: 24px;
+  }
+
+  html.spgem .spgem-explorer-results {
+    max-height: min(48vh, 460px);
+  }
+}
+
+/* Filas nativas de playlist y Tus me gusta: más aire y texto legible, sin
+ * tocar los botones ni las acciones que ya dibuja Spotify en cada fila. */
+html.spgem[data-spgem-playlist] :is([data-spgem-root] > [data-spgem-area="main"], [data-spgem-desk="main"]) [data-testid="tracklist-row"] {
+  min-height: 56px;
+}
+
+html.spgem[data-spgem-playlist] :is([data-spgem-root] > [data-spgem-area="main"], [data-spgem-desk="main"]) [data-testid="tracklist-row"] a[href*="/track/"] {
+  font-size: 15px !important;
+  line-height: 1.3 !important;
+  letter-spacing: -.01em;
+}
+
+html.spgem[data-spgem-playlist] :is([data-spgem-root] > [data-spgem-area="main"], [data-spgem-desk="main"]) [data-testid="tracklist-row"] a[href*="/artist/"] {
+  color: #c5c8d2 !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
 }
 
 html.spgem [data-testid="tracklist-row"][data-spgem-explorer-highlight] {
@@ -1171,119 +1352,370 @@ html.spgem .spgem-note {
 
 /* ---------------------------------------------- reproductor a pantalla completa -- */
 
-html.spgem #spgem-sheet-player .spgem-sheet-card {
+html.spgem #spgem-sheet-player:focus {
+  outline: none;
+}
+
+html.spgem #spgem-sheet-player {
+  align-items: flex-end !important;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  background:
+    radial-gradient(110% 72% at 16% 8%, rgba(var(--spgem-player-tint, var(--spgem-tint)), .58) 0%, rgba(var(--spgem-player-tint, var(--spgem-tint)), 0) 66%),
+    radial-gradient(80% 74% at 100% 100%, rgba(var(--spgem-player-tint, var(--spgem-tint)), .18) 0%, rgba(var(--spgem-player-tint, var(--spgem-tint)), 0) 70%),
+    linear-gradient(160deg, #15131a 0%, #09090b 64%, #060608 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overscroll-behavior: contain;
+  color: #f7f7f8;
+}
+
+html.spgem #spgem-sheet-player .spgem-full-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 18px 24px;
-}
-
-html.spgem .spgem-grip {
-  align-self: center;
-  width: 40px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, .32);
-}
-
-html.spgem .spgem-full-art {
-  display: block;
+  align-items: stretch;
+  gap: 0;
   width: 100%;
-  max-width: 264px;
-  aspect-ratio: 1 / 1;
-  border-radius: 24px;
-  object-fit: cover;
-  background: rgba(255, 255, 255, .08);
+  max-width: 560px;
+  max-height: calc(100dvh - 16px - env(safe-area-inset-bottom, 0px));
+  padding: 12px 18px 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 28px;
+  background:
+    radial-gradient(100% 70% at 18% 0%, rgba(var(--spgem-player-tint, var(--spgem-tint)), .28) 0%, rgba(var(--spgem-player-tint, var(--spgem-tint)), 0) 70%),
+    rgba(13, 13, 16, .78);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow:
-    0 26px 60px rgba(0, 0, 0, .6),
-    0 0 0 1px rgba(255, 255, 255, .1),
-    0 0 70px rgba(var(--spgem-tint), .5);
+    0 24px 70px rgba(0, 0, 0, .65),
+    inset 0 1px 0 rgba(255, 255, 255, .14);
+  color: #f7f7f8;
+  text-align: left;
+  animation: spgem-rise .34s var(--spgem-spring) both;
 }
 
-html.spgem .spgem-full-title {
-  font-size: 19px;
+html.spgem #spgem-sheet-player .spgem-grip {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 42px;
+  height: 4px;
+  margin: 0 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .38);
+}
+
+html.spgem #spgem-sheet-player .spgem-full-art {
+  display: block;
+  align-self: center;
+  width: 100%;
+  max-width: min(100%, 52vh, 400px);
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  object-fit: cover;
+  background: #1a1a1f;
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, .62),
+    0 0 0 1px rgba(255, 255, 255, .12);
+}
+
+html.spgem #spgem-sheet-player .spgem-player-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding-top: 16px;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 6px;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-kicker {
+  font-size: 12px;
   font-weight: 650;
-  letter-spacing: -.01em;
-  text-align: center;
+  color: #c7c9d2;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-close {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, .17);
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+
+html.spgem #spgem-sheet-player .spgem-full-title {
+  margin: 0;
+  width: 100%;
   max-width: 100%;
+  font-size: clamp(22px, 5.6vw, 30px);
+  font-weight: 750;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  text-align: left;
+  color: #fff;
   overflow-wrap: anywhere;
 }
 
-html.spgem .spgem-full-artist {
-  margin-top: -6px;
-  font-size: 13px;
-  color: var(--spgem-ink-soft);
-  text-align: center;
+html.spgem #spgem-sheet-player .spgem-full-artist {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  color: #c5c8d2;
+  overflow-wrap: anywhere;
 }
 
-html.spgem .spgem-full-bar {
-  position: relative;
-  display: flex;
-  align-items: center;
+html.spgem #spgem-sheet-player .spgem-full-seek {
   width: 100%;
-  height: 18px;
+  margin-top: 22px;
 }
 
-html.spgem .spgem-full-bar::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, .18);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .4);
-}
-
-html.spgem .spgem-full-fill {
-  position: relative;
-  z-index: 1;
+html.spgem #spgem-sheet-player .spgem-full-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
   width: 100%;
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, .82) 0%, #fff 70%, rgba(var(--spgem-tint), 1) 160%);
-  box-shadow: 0 0 12px rgba(var(--spgem-tint), .8);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  accent-color: #fff;
 }
 
-html.spgem .spgem-times {
+html.spgem #spgem-sheet-player .spgem-full-range:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+html.spgem #spgem-sheet-player .spgem-full-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #fff 0%,
+    #fff var(--spgem-seek, 0%),
+    rgba(255, 255, 255, .26) var(--spgem-seek, 0%),
+    rgba(255, 255, 255, .26) 100%
+  );
+}
+
+html.spgem #spgem-sheet-player .spgem-full-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .55);
+}
+
+html.spgem #spgem-sheet-player .spgem-full-range::-moz-range-track {
+  height: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .26);
+}
+
+html.spgem #spgem-sheet-player .spgem-full-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #fff;
+}
+
+html.spgem #spgem-sheet-player .spgem-full-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+html.spgem #spgem-sheet-player .spgem-full-range:disabled {
+  cursor: default;
+  opacity: .46;
+}
+
+html.spgem #spgem-sheet-player .spgem-full-range:disabled::-webkit-slider-thumb {
+  opacity: 0;
+}
+
+html.spgem #spgem-sheet-player .spgem-times {
   display: flex;
   justify-content: space-between;
   width: 100%;
-  margin-top: -8px;
-  font-size: 11px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--spgem-ink-soft);
+  color: #b9bdc9;
 }
 
-html.spgem .spgem-full-controls {
+html.spgem #spgem-sheet-player .spgem-full-controls {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  margin-top: 2px;
+  gap: 18px;
+  width: 100%;
+  margin-top: 16px;
 }
 
-html.spgem .spgem-full-controls .spgem-icon-btn {
+html.spgem #spgem-sheet-player .spgem-full-controls .spgem-icon-btn {
+  flex: 0 0 auto;
   width: 52px;
   height: 52px;
+  border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
 }
 
-html.spgem .spgem-full-controls .spgem-primary {
-  width: 68px;
-  height: 68px;
-  background:
-    radial-gradient(70% 70% at 34% 20%, #fff 0%, #f3f3f8 44%, #d7d7e2 100%);
-  color: #101014;
-  box-shadow:
-    0 10px 26px rgba(0, 0, 0, .46),
-    inset 0 1px 0 rgba(255, 255, 255, .95),
-    inset 0 -3px 8px rgba(0, 0, 0, .14),
-    0 0 34px rgba(var(--spgem-tint), .55);
+html.spgem #spgem-sheet-player .spgem-full-controls .spgem-icon-btn:active {
+  background: rgba(255, 255, 255, .18);
+}
+
+html.spgem #spgem-sheet-player .spgem-full-controls .spgem-primary {
+  width: 72px;
+  height: 72px;
+  border: 1px solid #fff;
+  background: #fff;
+  color: #09090b;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
+}
+
+html.spgem #spgem-sheet-player .spgem-full-controls .spgem-primary:active {
+  background: #ececf0;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more {
+  width: 100%;
+  margin-top: 16px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, .14);
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  color: #cfd1da;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more summary::-webkit-details-marker {
+  display: none;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more summary::after {
+  content: "+";
+  font-size: 19px;
+  line-height: 1;
+  color: #fff;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more[open] summary {
+  color: #fff;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more[open] summary::after {
+  content: "−";
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more .spgem-seg {
+  margin-top: 4px;
+  background: rgba(255, 255, 255, .06);
+  border-color: rgba(255, 255, 255, .14);
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more .spgem-seg-item {
+  color: #d7d9e2;
+}
+
+html.spgem #spgem-sheet-player .spgem-player-more .spgem-btn-wide {
+  margin-top: 10px;
+}
+
+html.spgem #spgem-sheet-player .spgem-btn {
+  color: #fff;
+}
+
+html.spgem #spgem-sheet-player .spgem-note {
+  color: #b9bdc9;
+}
+
+html.spgem #spgem-sheet-player :is(button, summary, input, a):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (min-width: 760px) {
+  html.spgem #spgem-sheet-player {
+    align-items: center !important;
+    padding: 24px !important;
+  }
+
+  html.spgem #spgem-sheet-player .spgem-full-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(220px, 44%) minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(28px, 4vw, 56px);
+    width: min(100%, 980px);
+    max-width: 980px;
+    max-height: calc(100dvh - 48px);
+    padding: clamp(24px, 3.2vw, 40px);
+    border-radius: 30px;
+  }
+
+  html.spgem #spgem-sheet-player .spgem-grip {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    margin: 0;
+    transform: translateX(-50%);
+  }
+
+  html.spgem #spgem-sheet-player .spgem-full-art {
+    justify-self: center;
+    width: 100%;
+    max-width: min(430px, calc(100dvh - 150px));
+    max-height: calc(100dvh - 150px);
+    border-radius: 16px;
+  }
+
+  html.spgem #spgem-sheet-player .spgem-player-panel {
+    padding-top: 0;
+  }
+
+  html.spgem #spgem-sheet-player .spgem-full-title {
+    font-size: clamp(24px, 2.6vw, 34px);
+  }
+
+  html.spgem #spgem-sheet-player .spgem-full-seek {
+    margin-top: 28px;
+  }
+
+  html.spgem #spgem-sheet-player .spgem-full-controls {
+    justify-content: flex-start;
+    gap: 14px;
+  }
 }
 
 /* ------------------------------------------------------------ variantes -- */
@@ -2029,7 +2461,7 @@ html.spgem.spgem-desktop.spgem-still :is([role="menu"], [role="dialog"]) {
  * de pie se comia casi un tercio de la pantalla. Aqui se pone de lado, con el
  * reproductor y las pestanas en la misma fila, solo iconos, y se queda en unos
  * 60 px. El alto real lo sigue midiendo el observador de tamano. */
-@media (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (min-width: 540px) {
   html.spgem:not(.spgem-classic):not(.spgem-desktop) #spgem-pill {
     left: max(8px, env(safe-area-inset-left, 0px));
     right: max(8px, env(safe-area-inset-right, 0px));
@@ -2169,3 +2601,820 @@ html.spgem.spgem-amoled.spgem-solid:not(.spgem-classic) {
   }
 }
 
+
+
+/* Navegación: superficies mates, sin alterar la cuadrícula virtual de Spotify. */
+html.spgem:not(.spgem-classic) {
+  --browse-paper: #141416;
+  --browse-rail: #0c0c0e;
+  --browse-focus: #fff8db;
+}
+html.spgem.spgem-amoled { --browse-paper: #000; --browse-rail: #000; }
+html.spgem[data-spgem-browse] :is([data-spgem-desk="main"], [data-spgem-root] > [data-spgem-area="main"]),
+html.spgem:not(.spgem-classic) :is([data-spgem-desk="banner"], [data-spgem-root] > [data-spgem-area="banner"], [data-spgem-desk="library"]),
+html.spgem[data-spgem-library="open"] :is([data-spgem-root] > [data-spgem-area="library"], [data-spgem-part="library"]) {
+  background: var(--browse-rail) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  text-align: left;
+}
+html.spgem[data-spgem-browse] :is([data-spgem-desk="main"], [data-spgem-root] > [data-spgem-area="main"]) {
+  background: var(--browse-paper) !important;
+  border-radius: 0 !important;
+}
+html.spgem[data-spgem-browse] :is([data-spgem-desk="main"], [data-spgem-area="main"]) :is(h1,h2) {
+  letter-spacing: -.035em !important;
+  text-align: left !important;
+  font-weight: 750;
+}
+html.spgem[data-spgem-browse] :is([data-spgem-desk="main"], [data-spgem-root] > [data-spgem-area="main"]) :is([data-encore-id="card"], [data-testid="card"]) {
+  box-shadow: none !important;
+  text-align: left !important;
+  transform: none !important;
+}
+html.spgem[data-spgem-browse] :is([data-spgem-desk="main"], [data-spgem-area="main"]) [data-encore-id="card"] {
+  padding: clamp(5px, .65vw, 10px) !important;
+  border-radius: 8px !important;
+}
+html.spgem[data-spgem-browse] :is([data-spgem-desk="main"], [data-spgem-area="main"]) [data-encore-id="card"]:not(:has(a[href*="/artist/"]:first-child)) img:not([role="presentation"]) {
+  object-fit: cover;
+}
+html.spgem:not(.spgem-classic) :is([data-spgem-desk="library"], [data-spgem-part="library"]) :is([role="listitem"],li) {
+  text-align: left;
+  border-radius: 6px !important;
+}
+html.spgem:not(.spgem-classic) :is([data-spgem-desk="library"], [data-spgem-part="library"]) :is([role="listitem"],li):focus-within {
+  background-color: #27272a !important;
+}
+html.spgem:not(.spgem-classic) :is([data-spgem-area="banner"], [data-spgem-desk="banner"]) :is(input[type="search"],input[data-testid*="search" i],input[role="searchbox"]) {
+  background: #252528 !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  color: #fafafa !important;
+  text-align: left;
+}
+html.spgem.spgem-desktop [data-spgem-desk="banner"] :is(form,[role="search"]):has(input) {
+  margin-inline: auto;
+  max-width: min(42vw, 620px);
+}
+html.spgem #spgem-tabs .spgem-tab {
+  min-height: 44px;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 11px;
+  color: #d4d4d8;
+}
+html.spgem #spgem-tabs .spgem-tab[aria-current="page"] {
+  color: white;
+  text-shadow: none;
+  font-weight: 750;
+}
+html.spgem #spgem-tabs #spgem-lens {
+  background: rgba(var(--spgem-tint), .2);
+  box-shadow: inset 0 1px 0 #ffffff38, inset 0 -2px 0 #ffffff80;
+}
+html.spgem #spgem-pill.spgem-compact #spgem-tabs:focus-within,
+html.spgem[data-spgem-library="open"] #spgem-pill.spgem-compact #spgem-tabs {
+  max-height: 64px;
+  opacity: 1;
+}
+@media (orientation: landscape) {
+  html.spgem #spgem-pill.spgem-compact #spgem-tabs { max-height: 56px; opacity: 1; }
+}
+html.spgem:not(.spgem-classic) :is(#spgem-pill, [data-spgem-desk], [data-spgem-area], [data-spgem-part="library"]) :focus-visible {
+  outline: 2px solid var(--browse-focus) !important;
+  outline-offset: -3px !important;
+}
+html.spgem.spgem-still :is(#spgem-tabs, #spgem-tabs *, [data-encore-id="card"]) {
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.spgem:not(.spgem-classic) :is(#spgem-tabs, #spgem-tabs *, [data-encore-id="card"]) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+
+/* ---------------------------------------------- cola y temporizador -- */
+
+html.spgem #spgem-sheet-queue:focus {
+  outline: none;
+}
+
+html.spgem #spgem-sheet-queue {
+  align-items: flex-end !important;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  background: rgba(0, 0, 0, .46);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: #f4f4f5;
+}
+
+html.spgem #spgem-sheet-queue .spgem-queue-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - 16px - env(safe-area-inset-bottom, 0px));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 28px;
+  background: var(--browse-paper, #171719);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, .6),
+    inset 0 1px 0 rgba(255, 255, 255, .12);
+  color: #f4f4f5;
+  text-align: left;
+  animation: spgem-rise .3s var(--spgem-spring) both;
+}
+
+html.spgem .spgem-queue-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+
+html.spgem .spgem-queue-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html.spgem .spgem-queue-kicker {
+  color: #a1a1aa;
+  font: 600 11px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-title {
+  margin: 0;
+  color: #fff;
+  font: 700 20px/1.15 -apple-system, system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+
+html.spgem .spgem-queue-close {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+
+html.spgem .spgem-queue-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+html.spgem .spgem-queue-now {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+html.spgem .spgem-queue-now-art {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #26262a;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .1);
+}
+
+html.spgem .spgem-queue-now-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html.spgem .spgem-queue-now-label {
+  color: #a1a1aa;
+  font: 600 11px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-now-title,
+html.spgem .spgem-queue-now-artist {
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.spgem .spgem-queue-now-title {
+  color: #fff;
+  font: 650 14px/1.3 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-now-artist {
+  color: #a1a1aa;
+  font: 500 12px/1.3 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-timer {
+  flex: 0 0 auto;
+  margin: 0 16px 10px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 14px;
+  background: #202024;
+}
+
+html.spgem .spgem-queue-timer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+html.spgem .spgem-queue-timer-kicker {
+  color: #f4f4f5;
+  font: 650 12px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-timer-state {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .07);
+  color: #a1a1aa;
+  font: 600 11px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-timer-state.is-active {
+  background: #fff;
+  color: #111;
+}
+
+html.spgem .spgem-queue-timer-status {
+  margin-top: 8px;
+  color: #d4d4d8;
+  font: 500 12px/1.4 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-timer-hint {
+  margin-top: 4px;
+  color: #a1a1aa;
+  font: 500 11px/1.4 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-timer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+html.spgem .spgem-queue-timer-actions .spgem-btn {
+  flex: 1 1 150px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #2a2a2f;
+  color: #fff;
+  font-size: 12px;
+}
+
+html.spgem .spgem-queue-timer-actions .spgem-btn:disabled {
+  opacity: .42;
+  cursor: default;
+}
+
+html.spgem .spgem-queue-list-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 16px 6px;
+}
+
+html.spgem .spgem-queue-list-title {
+  color: #f4f4f5;
+  font: 650 13px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-list-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .09);
+  color: #d4d4d8;
+  font: 650 11px/1 -apple-system, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+html.spgem .spgem-queue-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 0 10px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.spgem .spgem-queue-empty {
+  padding: 16px;
+  color: #a1a1aa;
+  font: 500 12px/1.45 -apple-system, system-ui, sans-serif;
+  text-align: center;
+}
+
+html.spgem .spgem-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 2px 6px;
+  border-radius: 10px;
+}
+
+html.spgem .spgem-queue-item:focus-within {
+  background: rgba(255, 255, 255, .055);
+}
+
+@media (hover: hover) {
+  html.spgem .spgem-queue-item:hover {
+    background: rgba(255, 255, 255, .055);
+  }
+}
+
+html.spgem .spgem-queue-item-art {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #26262a;
+}
+
+html.spgem .spgem-queue-item-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+html.spgem .spgem-queue-item-title,
+html.spgem .spgem-queue-item-meta {
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.spgem .spgem-queue-item-title {
+  color: #f4f4f5;
+  font: 650 14px/1.3 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-item-meta {
+  color: #a1a1aa;
+  font: 500 12px/1.3 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-item-time {
+  flex: 0 0 auto;
+  color: #c4c4cc;
+  font: 600 12px/1 -apple-system, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+html.spgem .spgem-queue-item-next {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 9px;
+  background: #2a2a2f;
+  color: #fff;
+  font: 650 12px/1.2 -apple-system, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+html.spgem .spgem-queue-item-next:active {
+  background: #35353b;
+}
+
+html.spgem .spgem-queue-status {
+  flex: 0 0 auto;
+  min-height: 0;
+  padding: 0 16px 6px;
+  color: #e4e4e7;
+  font: 600 11px/1.4 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-queue-note {
+  flex: 0 0 auto;
+  padding: 0 16px 12px;
+  color: #a1a1aa;
+  font: 500 11px/1.4 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem #spgem-sheet-queue :is(button):focus-visible {
+  outline: 2px solid var(--browse-focus, #fff8db) !important;
+  outline-offset: 2px;
+}
+
+@media (min-width: 760px) {
+  html.spgem #spgem-sheet-queue {
+    align-items: stretch !important;
+    justify-content: flex-end !important;
+    padding: 16px !important;
+    background: rgba(0, 0, 0, .32);
+  }
+
+  html.spgem #spgem-sheet-queue .spgem-queue-card {
+    width: min(420px, 38vw);
+    max-width: 420px;
+    height: calc(100dvh - 32px);
+    max-height: calc(100dvh - 32px);
+    border-radius: 22px;
+  }
+}
+
+/* La barra lateral nativa sigue en el DOM como fuente de la cola, pero fuera
+ * de la vista mientras esta abierto nuestro panel. */
+html.spgem[data-spgem-queue-ui="open"] :is(
+  [data-testid="right-sidebar"],
+  [data-spgem-desk="right"],
+  [data-spgem-root] > [data-spgem-area="right"],
+  [data-spgem-part="right"]
+) {
+  position: fixed !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: auto !important;
+  width: min(360px, 90vw) !important;
+  height: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+}
+
+
+/* ---------------------------------------------- panel de personalización -- */
+
+html.spgem .spgem-settings-preview {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 10px 12px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 20px;
+  background:
+    radial-gradient(90% 90% at 10% 0%, rgba(255, 122, 89, .3), transparent 62%),
+    radial-gradient(80% 80% at 100% 10%, rgba(55, 201, 164, .26), transparent 60%),
+    linear-gradient(135deg, #241a38 0%, #17131f 58%, #0d0d10 100%);
+}
+
+html.spgem .spgem-preview-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+html.spgem .spgem-preview-kicker {
+  flex: 0 0 auto;
+  color: #f4f4f5;
+  font: 700 12px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-preview-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--spgem-ink-soft);
+  font: 600 11px/1.2 -apple-system, system-ui, sans-serif;
+  text-align: right;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.spgem .spgem-preview-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 112px;
+  padding: 8px 10px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0b0a10;
+  isolation: isolate;
+}
+
+html.spgem .spgem-preview-orb {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+html.spgem .spgem-preview-orb.orb-a {
+  top: -28px;
+  left: -20px;
+  width: 96px;
+  height: 96px;
+  background: #ff7a59;
+}
+
+html.spgem .spgem-preview-orb.orb-b {
+  top: -22px;
+  right: 8px;
+  width: 86px;
+  height: 86px;
+  background: #37c9a4;
+}
+
+html.spgem .spgem-preview-orb.orb-c {
+  bottom: -36px;
+  left: 45%;
+  width: 78px;
+  height: 78px;
+  background: #7a63ff;
+}
+
+html.spgem .spgem-preview-pill {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: min(100%, 300px);
+  padding: 8px 9px 6px;
+  border-radius: 18px;
+  background:
+    radial-gradient(125% 105% at 16% -30%, rgba(var(--spgem-tint), .62) 0%, rgba(var(--spgem-tint), .12) 46%, rgba(var(--spgem-tint), 0) 70%),
+    radial-gradient(90% 70% at 92% -10%, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, 0) 36%),
+    var(--spgem-glass);
+  -webkit-backdrop-filter: blur(var(--spgem-blur)) saturate(1.9) brightness(1.06);
+  backdrop-filter: blur(var(--spgem-blur)) saturate(1.9) brightness(1.06);
+  box-shadow:
+    0 16px 34px rgba(0, 0, 0, .48),
+    inset 0 1px 0 rgba(255, 255, 255, .34),
+    inset 0 0 0 1px rgba(255, 255, 255, .09),
+    inset 0 -12px 20px -16px rgba(var(--spgem-tint), .85);
+  color: var(--spgem-ink);
+  font-family: -apple-system, ui-rounded, system-ui, sans-serif;
+  font-size: calc(var(--spgem-root, 16px) * .74);
+  transition: padding .2s ease, gap .2s ease, border-radius .2s ease;
+}
+
+html.spgem .spgem-settings-preview[data-style="lite"] .spgem-preview-pill {
+  -webkit-backdrop-filter: blur(calc(var(--spgem-blur) * .62)) saturate(1.75) brightness(1.05);
+  backdrop-filter: blur(calc(var(--spgem-blur) * .62)) saturate(1.75) brightness(1.05);
+}
+
+html.spgem .spgem-settings-preview[data-style="solid"] .spgem-preview-pill {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.spgem .spgem-settings-preview[data-density="compact"] .spgem-preview-pill {
+  gap: 0;
+  padding: 6px 7px 2px;
+  border-radius: 15px;
+}
+
+html.spgem .spgem-settings-preview[data-density="roomy"] .spgem-preview-pill {
+  gap: 6px;
+  padding: 13px 12px 8px;
+  border-radius: 21px;
+}
+
+html.spgem .spgem-preview-track {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+html.spgem .spgem-preview-art {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #f89671 0%, #9e75ff 56%, #1f2330 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16);
+}
+
+html.spgem .spgem-settings-preview[data-density="compact"] .spgem-preview-art {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+html.spgem .spgem-settings-preview[data-density="roomy"] .spgem-preview-art {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+html.spgem .spgem-preview-meta {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+html.spgem .spgem-preview-title,
+html.spgem .spgem-preview-artist {
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.spgem .spgem-preview-title {
+  color: var(--spgem-ink);
+  font-size: 1em;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+html.spgem .spgem-preview-artist {
+  color: var(--spgem-ink-soft);
+  font-size: .8em;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+html.spgem .spgem-preview-play {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.8em;
+  height: 1.8em;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .9);
+  color: #111;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .35);
+}
+
+html.spgem .spgem-preview-progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .18);
+}
+
+html.spgem .spgem-preview-progress span {
+  display: block;
+  width: 62%;
+  height: 100%;
+  border-radius: inherit;
+  background: #fff;
+}
+
+html.spgem .spgem-preview-tabs {
+  display: flex;
+  gap: 3px;
+}
+
+html.spgem .spgem-preview-tabs span {
+  flex: 1 1 0;
+  padding: 3px 2px;
+  border-radius: 7px;
+  color: var(--spgem-ink-soft);
+  font-size: .62em;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+html.spgem .spgem-preview-tabs span:first-child {
+  background: rgba(255, 255, 255, .16);
+  color: var(--spgem-ink);
+}
+
+html.spgem .spgem-settings-preview[data-density="compact"] .spgem-preview-tabs span {
+  padding: 2px;
+  font-size: .55em;
+}
+
+html.spgem .spgem-settings-preview[data-density="roomy"] .spgem-preview-tabs span {
+  padding: 5px 2px;
+  font-size: .68em;
+}
+
+html.spgem .spgem-settings-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, .3);
+}
+
+html.spgem .spgem-settings-tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--spgem-ink-soft);
+  font: 650 12px/1.2 -apple-system, system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.spgem .spgem-settings-tab.is-on {
+  background: #f4f4f5;
+  color: #111;
+  box-shadow: inset 0 1px 0 #fff;
+}
+
+html.spgem .spgem-settings-panel[hidden] {
+  display: none !important;
+}
+
+html.spgem .spgem-settings-panel > .spgem-section:first-child {
+  margin-top: 2px;
+}
+
+html.spgem #spgem-repeat-status {
+  color: #e4e4e7;
+  font-weight: 600;
+  text-align: left;
+}
+
+html.spgem #spgem-sheet-settings :is(button, input, a, summary):focus-visible {
+  outline: 2px solid var(--browse-focus, #fff8db) !important;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.spgem .spgem-settings-preview,
+  html.spgem .spgem-settings-preview *,
+  html.spgem .spgem-settings-tab {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html.spgem .spgem-settings-preview .spgem-preview-pill {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: #1b1b20 !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html.spgem .spgem-settings-preview,
+  html.spgem .spgem-settings-tabs,
+  html.spgem .spgem-settings-tab.is-on {
+    border-color: #fff;
+  }
+}
+
+
+html.spgem .spgem-repeat-intervals {
+  flex-wrap: wrap;
+}
+
+html.spgem .spgem-repeat-intervals .spgem-seg-item {
+  flex: 1 1 30%;
+  padding: 8px 4px;
+}

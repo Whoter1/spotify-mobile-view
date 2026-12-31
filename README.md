@@ -68,6 +68,12 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   hoja del reproductor, bajar la cierra. Se apagan desde el panel. Solo cuentan
   los gestos que empiezan en la capsula o en la hoja, no en los carruseles de
   Spotify ni en el borde de la pantalla, que en Orion es la vuelta atras.
+- Reproductor completo: se abre al tocar la portada de la capsula o la caratula
+  del reproductor nativo en PC. Muestra la portada grande, un fondo tenido por
+  el album y controles sincronizados con Spotify. En pantallas anchas la portada
+  y los controles van en paralelo; en movil se apilan. La barra de progreso
+  permite buscar un punto de la cancion y, al volver, se conserva el
+  desplazamiento de la vista anterior.
 - Horizontal: con el telefono de lado la capsula se pone en una fila con el
   reproductor y las pestanas en solo iconos, para no comerse el poco alto.
   Tambien se recorta la barra de arriba.
@@ -121,20 +127,27 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   canción actual o al final de la cola cuando Spotify expone un recuento completo
   y verificable, y la última canción es inequívoca. El temporizador de cola
   requiere dejarla abierta y se cancela si cambia o deja de estar visible. Si
-  cambias de canción durante el temporizador de canción, se cancela. Mantén
-  Spotify abierto y la extensión activada; al suspender la pestaña, el navegador
-  puede retrasar la pausa.
-- **Cola**: muestra una estimación mínima de las canciones visibles cuando
-  Spotify permite leer su duración; no incluye canciones aún no cargadas.
-- **Explorador de canciones**: en playlists y **Tus me gusta**, busca por título
-  o artista y filtra por duración mínima y máxima. Cuenta y suma la duración de
-  los resultados cargados; al desplazarte por Spotify, se actualiza con las filas
-  que Spotify vaya cargando. No reordena ni oculta la lista original. Cada
-  resultado puede llevarse al siguiente puesto mediante el menú nativo de
-  Spotify; si Spotify solo ofrece añadir al final, la extensión lo indica.
+  cambias de canción durante el temporizador de canción, se cancela. La vista de
+  cola muestra su estado y permite cancelarlo. Mantén Spotify abierto y la
+  extensión activada; al suspender la pestaña, el navegador puede retrasar la
+  pausa.
+- **Cola**: se abre como panel lateral en PC y como hoja en móvil, con la canción
+  actual y las siguientes canciones que Spotify ya cargó. Cada siguiente ofrece
+  «Reproducir a continuación» mediante el menú nativo de Spotify; si solo permite
+  añadir al final, la extensión lo indica. El modo fin de cola solo se activa si
+  se identifica la última canción y su recuento completo.
+- **Explorador de canciones**: en playlists y **Tus me gusta**, con cabecera
+  compacta al desplazarse, busca por título o artista y filtra por duración
+  mínima y máxima. Muestra cuántas canciones cargadas coinciden y su duración
+  total, y permite limpiar todos los filtros de una vez. Al desplazarte por
+  Spotify, se actualiza con las filas que Spotify vaya cargando. No reordena ni
+  oculta la lista original. Cada resultado puede llevarse al siguiente puesto
+  mediante el menú nativo de Spotify; si Spotify solo ofrece añadir al final, la
+  extensión lo indica.
 - **Anti-repetición local**: opcional; recuerda hasta 500 canciones observadas
-  desde que se activa y salta las que vuelvan a sonar. Para evitar bucles, limita
-  a tres los saltos consecutivos; no modifica la cola de Spotify.
+  desde que se activa y salta las que vuelvan a sonar dentro del intervalo
+  elegido (de 1 hora a 30 días). Para evitar bucles, limita a tres los saltos
+  consecutivos; no modifica la cola de Spotify.
 - **Snooze local**: silencia la canción o el artista actual durante 24 horas y
   permite deshacerlo desde ajustes. Se solicita el salto en la pestaña activa.
 - **Accesos fijados**: guarda enlaces a playlists y artistas desde su página.
@@ -210,10 +223,16 @@ ajustes son iguales en las dos.
 ## La hoja de la rueda (dentro de Spotify)
 
 La rueda dentada de la capsula abre esta hoja. Es una columna con la cabecera
-(**Interfaz** y la X de cerrar) **fija arriba** y el cuerpo de ajustes que baja
-por dentro, con un alto que siempre cabe en la pantalla. Antes bajaba la tarjeta
-entera: como es mas alta que la pantalla, la cabecera quedaba fuera de la vista y
-no habia forma de volver a ella. Ahora la X siempre esta a la vista.
+(**Personalizacion** y la X de cerrar) **fija arriba**, una **vista previa** del
+cristal y la densidad que cambia al momento, y el cuerpo de ajustes que baja por
+dentro, con un alto que siempre cabe en la pantalla. Los ajustes estan agrupados
+en tres pestanas: **Apariencia**, **Navegacion** y **Reproduccion**. La pestana
+se puede cambiar con el teclado usando las flechas, Inicio y Fin.
+
+En **Reproduccion** aparece el estado del bloqueo de repeticiones, su intervalo
+ajustable (de 1 hora a 30 dias), el historial reciente y el limite de tres saltos
+seguidos. Los ajustes e historial locales se conservan por publicacion al
+actualizar la extension.
 
 ## El panel del icono
 

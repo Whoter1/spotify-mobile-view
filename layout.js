@@ -1229,7 +1229,7 @@
   function queueSnapshot() {
     const items = queueItems();
     if (!items) {
-      return { ok: false, visible: false, count: 0, items: [], message: 'Spotify no muestra la cola en esta vista.' };
+      return { ok: false, visible: false, count: 0, total: 0, partial: false, items: [], message: 'Spotify no muestra la cola en esta vista.' };
     }
     const visible = queueVisible();
     if (!items.length) {
@@ -1237,10 +1237,19 @@
         ok: true,
         visible,
         count: 0,
+        total: 0,
+        partial: false,
         items: [],
         message: visible ? 'Spotify no ha cargado canciones siguientes en la cola.' : 'Abre la cola de Spotify para leer las canciones.',
       };
     }
+    const root = queueRoot();
+    const rowCountNodes = root ? [root, ...Spgem.scan('[aria-rowcount]', root)] : [];
+    const totals = rowCountNodes
+      .map((node) => Number(node.getAttribute('aria-rowcount')))
+      .filter((value) => Number.isInteger(value) && value > 0);
+    const declared = totals.length ? Math.max(...totals) : items.length;
+    const partial = declared > items.length;
     const track = app.track || {};
     const first = items[0];
     const firstIsCurrent = !!first && (
@@ -1253,6 +1262,8 @@
       ok: true,
       visible,
       count: items.length,
+      total: declared,
+      partial,
       items: upcoming,
       message: upcoming.length ? '' : 'No hay más canciones después de la actual.',
     };

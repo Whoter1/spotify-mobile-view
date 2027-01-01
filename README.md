@@ -140,7 +140,11 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   extensión activada; al suspender la pestaña, el navegador puede retrasar la
   pausa.
 - **Cola**: se abre como panel lateral en PC y como hoja en móvil, con la canción
-  actual y las siguientes canciones que Spotify ya cargó. Cada siguiente ofrece
+  actual y las siguientes canciones que Spotify ya cargó. La canción actual queda
+  siempre visible. El buscador filtra las canciones siguientes por título o
+  artista sin cambiar su orden ni sus acciones nativas, muestra cuántas coinciden
+  y permite limpiar el filtro; si Spotify solo cargó parte de la cola, lo indica.
+  Cada siguiente ofrece
   «Reproducir a continuación» mediante el menú nativo de Spotify; si solo permite
   añadir al final, la extensión lo indica. El modo fin de cola solo se activa si
   se identifica la última canción y su recuento completo.

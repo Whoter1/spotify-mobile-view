@@ -1547,6 +1547,33 @@
       el('span', { class: 'spgem-queue-list-title', text: 'A continuación' }),
       listCount,
     ]);
+    const search = el('input', {
+      type: 'search',
+      class: 'spgem-queue-search',
+      placeholder: 'Buscar por título o artista',
+      'aria-label': 'Buscar en la cola por título o artista',
+      autocomplete: 'off',
+    });
+    const clearSearch = el('button', {
+      type: 'button',
+      class: 'spgem-queue-clear',
+      text: 'Limpiar filtro',
+      'aria-label': 'Limpiar búsqueda en la cola',
+    });
+    const searchSummary = el('div', { class: 'spgem-queue-search-summary', 'aria-live': 'polite' });
+    const searchScope = el('div', { class: 'spgem-queue-search-scope' });
+    searchScope.style.display = 'none';
+    const searchBox = el('div', { class: 'spgem-queue-searchbox' }, [
+      el('div', { class: 'spgem-queue-search-row' }, [search, clearSearch]),
+      searchSummary,
+      searchScope,
+    ]);
+    search.addEventListener('input', () => paintQueue());
+    clearSearch.addEventListener('click', () => {
+      search.value = '';
+      paintQueue();
+      try { search.focus({ preventScroll: true }); } catch (error) { /* sin foco */ }
+    });
     const list = el('div', { class: 'spgem-queue-list' });
     const listEmpty = el('div', { class: 'spgem-queue-empty', text: 'Cargando la cola de Spotify…' });
     const fallback = el('button', { type: 'button', class: 'spgem-btn spgem-btn-wide', text: 'Ver la cola en Spotify' });
@@ -1556,7 +1583,7 @@
     });
     const actionStatus = el('div', { class: 'spgem-queue-status', 'aria-live': 'polite' });
     const note = el('div', { class: 'spgem-queue-note', text: 'Se muestran las canciones que Spotify ya cargó en la cola.' });
-    const body = el('div', { class: 'spgem-queue-body' }, [nowBox, timerBox, listHead, list, listEmpty, fallback, actionStatus, note]);
+    const body = el('div', { class: 'spgem-queue-body' }, [nowBox, timerBox, searchBox, listHead, list, listEmpty, fallback, actionStatus, note]);
     card.appendChild(header);
     card.appendChild(body);
 
@@ -1585,6 +1612,10 @@
       listEmpty,
       fallback,
       actionStatus,
+      search,
+      clearSearch,
+      searchSummary,
+      searchScope,
       signature: '',
     };
   }
@@ -1670,23 +1701,46 @@
 
     const snap = Spgem.layout.queueSnapshot
       ? Spgem.layout.queueSnapshot()
-      : { ok: false, visible: false, items: [], message: 'No se puede leer la cola en esta versión.' };
+      : { ok: false, visible: false, count: 0, total: 0, partial: false, items: [], message: 'No se puede leer la cola en esta versión.' };
     const items = snap && snap.ok ? snap.items : [];
+    const query = Spgem.norm(q.search ? q.search.value.trim() : '');
+    const matches = query
+      ? items.filter((item) => Spgem.norm(item.title + ' ' + (item.artist || '')).indexOf(query) !== -1)
+      : items;
     const waiting = !(snap && snap.ok) && Date.now() - queueAskedAt < 4000;
     if (q.fallback) q.fallback.style.display = (snap && snap.ok) || waiting ? 'none' : 'inline-flex';
-    if (q.listCount) q.listCount.textContent = String(items.length);
-    if (q.list) q.list.style.display = items.length ? 'flex' : 'none';
+    if (q.clearSearch) q.clearSearch.disabled = !q.search || !q.search.value.trim();
+    if (q.searchSummary) {
+      let summary = '';
+      if (query) {
+        if (!items.length) summary = 'Spotify no ha cargado canciones siguientes donde buscar.';
+        else if (!matches.length) summary = 'Ninguna de las ' + items.length + (items.length === 1 ? ' canción cargada coincide.' : ' canciones cargadas coincide.');
+        else summary = matches.length + ' de ' + items.length + (items.length === 1 ? ' canción coincide.' : ' canciones coinciden.');
+      }
+      if (q.searchSummary.textContent !== summary) q.searchSummary.textContent = summary;
+    }
+    if (q.searchScope) {
+      const partial = !!(snap && snap.ok && snap.partial);
+      q.searchScope.style.display = partial ? 'block' : 'none';
+      if (partial) {
+        const scope = 'Spotify solo cargó ' + (snap.count || items.length) + ' de ' + (snap.total || snap.count || items.length) + ' canciones de la cola; la búsqueda se aplica solo a las canciones cargadas.';
+        if (q.searchScope.textContent !== scope) q.searchScope.textContent = scope;
+      }
+    }
+    if (q.listCount) q.listCount.textContent = String(matches.length);
+    if (q.list) q.list.style.display = matches.length ? 'flex' : 'none';
     if (q.listEmpty) {
-      q.listEmpty.style.display = items.length ? 'none' : 'block';
+      q.listEmpty.style.display = matches.length ? 'none' : 'block';
       let message = snap && snap.message ? snap.message : 'No hay canciones siguientes en la cola.';
       if (waiting) message = 'Abriendo la cola de Spotify…';
+      else if (items.length && query) message = 'Ninguna canción cargada coincide con la búsqueda.';
       if (q.listEmpty.textContent !== message) q.listEmpty.textContent = message;
     }
-    const signature = items.map((item) => [item.token, item.id, item.title, item.artist, item.seconds, item.cover].join(':')).join('|');
+    const signature = matches.map((item) => [item.token, item.id, item.title, item.artist, item.seconds, item.cover].join(':')).join('|') + '#' + query;
     if (signature !== q.signature) {
       q.signature = signature;
       q.list.textContent = '';
-      for (const item of items) q.list.appendChild(queueRow(item));
+      for (const item of matches) q.list.appendChild(queueRow(item));
     }
   }
 
@@ -1700,6 +1754,7 @@
     queueReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     queueView = captureView();
     queueViewToken += 1;
+    if (nodes.queue.search) nodes.queue.search.value = '';
     nodes.queue.signature = '';
     queueAskedAt = Date.now();
     if (nodes.queue.actionStatus) nodes.queue.actionStatus.textContent = '';

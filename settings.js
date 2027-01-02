@@ -316,6 +316,38 @@
       notify();
       return true;
     },
+    importData(data) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+      const required = Object.keys(DEFAULTS);
+      if (required.some((key) => !Object.prototype.hasOwnProperty.call(data, key)) || Object.keys(data).some((key) => !required.includes(key))) return false;
+      const valid = clean(data, DEFAULTS);
+      for (const key of required) {
+        if (key === 'customPresets') {
+          if (!Array.isArray(data[key]) || data[key].length !== valid[key].length) return false;
+          for (let index = 0; index < data[key].length; index += 1) {
+            const source = data[key][index];
+            const cleaned = valid[key][index];
+            const allowed = new Set(['name', ...CUSTOM_FIELDS]);
+            if (!source || typeof source !== 'object' || Array.isArray(source) || Object.keys(source).some((field) => !allowed.has(field)) ||
+                typeof source.name !== 'string' || source.name !== cleaned.name ||
+                CUSTOM_FIELDS.some((field) => typeof source[field] !== typeof cleaned[field] || source[field] !== cleaned[field])) return false;
+          }
+        } else if (key === 'keymap') {
+          if (!data[key] || typeof data[key] !== 'object' || Array.isArray(data[key]) ||
+              Object.keys(data[key]).length !== Object.keys(DEFAULTS.keymap).length ||
+              Object.keys(DEFAULTS.keymap).some((action) => typeof data[key][action] !== 'string' || valid[key][action] !== data[key][action].toLowerCase())) return false;
+        } else if (key === 'customPresets') {
+          continue;
+        } else if (typeof data[key] !== typeof DEFAULTS[key] ||
+            (typeof data[key] === 'number' && valid[key] !== data[key]) ||
+            (typeof data[key] === 'string' && valid[key] !== data[key]) ||
+            (typeof data[key] === 'boolean' && valid[key] !== data[key])) return false;
+      }
+      value = valid;
+      save();
+      notify();
+      return true;
+    },
     reset() {
       value = clean(Object.assign({}, DEFAULTS, { customPresets: value.customPresets }), DEFAULTS);
       save();

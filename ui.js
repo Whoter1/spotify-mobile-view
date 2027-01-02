@@ -248,6 +248,79 @@
     paintNavigationPanel();
   }
 
+  function dataCountSummary(counts) {
+    return counts.settings + ' ajustes, ' + counts.presets + ' presets, ' + counts.pins + ' accesos fijados, bloqueo de repeticiones ' + (counts.antiRepeat ? 'activado' : 'desactivado') + ', ' + counts.stats + ' estadísticas y ' + counts.history + ' canciones en historial';
+  }
+
+  function exportLocalData() {
+    const payload = {
+      format: 'spgem-local-data',
+      version: 1,
+      edition: Spgem.settings.defaults.mode,
+      settings: Spgem.settings.value,
+      local: extras,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'spotify-mobile-view-datos-' + payload.edition + '.json';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { settings: 1, presets: payload.settings.customPresets.length, pins: extras.pins.length, antiRepeat: extras.antiRepeat ? 1 : 0, stats: Object.keys(extras.stats).length, history: extras.recentTracks.length };
+  }
+
+  function validateLocalData(data) {
+    const rootKeys = ['format', 'version', 'edition', 'settings', 'local'];
+    if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).some((key) => !rootKeys.includes(key)) || rootKeys.some((key) => !Object.prototype.hasOwnProperty.call(data, key)) || data.format !== 'spgem-local-data' || data.version !== 1 || data.edition !== Spgem.settings.defaults.mode) return null;
+    const local = data.local;
+    const localKeys = ['pins', 'snoozes', 'stats', 'antiRepeat', 'recentTracks', 'repeatHours'];
+    if (!local || typeof local !== 'object' || Array.isArray(local) || Object.keys(local).some((key) => !localKeys.includes(key)) || localKeys.some((key) => !Object.prototype.hasOwnProperty.call(local, key)) ||
+        !Array.isArray(local.pins) || !Array.isArray(local.snoozes) ||
+        !local.stats || typeof local.stats !== 'object' || Array.isArray(local.stats) ||
+        typeof local.antiRepeat !== 'boolean' || !Array.isArray(local.recentTracks) || !REPEAT_INTERVALS.includes(local.repeatHours)) return null;
+    if (local.pins.some((item) => !item || typeof item !== 'object' || typeof item.path !== 'string' || !/^\/(playlist|artist)\/[a-zA-Z0-9]+\/?$/.test(item.path) || typeof item.name !== 'string')) return null;
+    if (local.snoozes.some((item) => !item || typeof item !== 'object' || !['track', 'artist'].includes(item.kind) || typeof item.key !== 'string' || typeof item.name !== 'string' || !Number.isFinite(item.until))) return null;
+    if (Object.values(local.stats).some((item) => !item || typeof item !== 'object' || typeof item.title !== 'string' || typeof item.artist !== 'string' || !Number.isInteger(item.count) || item.count < 0)) return null;
+    if (local.recentTracks.some((item) => !item || typeof item !== 'object' || typeof item.key !== 'string' || !Number.isFinite(item.at))) return null;
+    if (local.pins.length > 500 || local.snoozes.length > 500 || local.recentTracks.length > 500 || Object.keys(local.stats).length > 5000) return null;
+    return {
+      pins: local.pins.map((item) => ({ path: item.path, name: item.name.slice(0, 120) })),
+      snoozes: local.snoozes.map((item) => ({ kind: item.kind, key: item.key, name: item.name, until: item.until })),
+      stats: JSON.parse(JSON.stringify(local.stats)),
+      antiRepeat: local.antiRepeat,
+      recentTracks: local.recentTracks.map((item) => ({ key: item.key, at: item.at })),
+      repeatHours: local.repeatHours,
+    };
+  }
+
+  function importLocalData(data) {
+    const nextExtras = validateLocalData(data);
+    if (!nextExtras || !Spgem.settings.importData(data.settings)) return null;
+    extras = nextExtras;
+    const saved = saveExtras();
+    extraMessage = saved ? 'Datos locales restaurados.' : 'Datos restaurados solo durante esta sesión: no se pudo guardar el almacenamiento local.';
+    pinMessage = '';
+    repeatSkipCount = 0;
+    skipPendingKey = '';
+    lastTrack = '';
+    paintRepeatPanel();
+    paintLocalPanel();
+    paintNavigationPanel();
+    paintExtras();
+    return {
+      settings: 1,
+      presets: data.settings.customPresets.length,
+      pins: extras.pins.length,
+      antiRepeat: extras.antiRepeat ? 1 : 0,
+      stats: Object.keys(extras.stats).length,
+      history: extras.recentTracks.length,
+    };
+  }
+
+  ui.exportLocalData = exportLocalData;
+  ui.importLocalData = importLocalData;
+
   function paintRepeatPanel() {
     if (!nodes.repeatPanel) {
       paintRepeatStatus();
@@ -1118,6 +1191,43 @@
       if (ui.openQueue()) close('spgem-sheet-settings');
     });
     playback.appendChild(queueButton);
+
+    playback.appendChild(section('Datos locales'));
+    playback.appendChild(el('div', { class: 'spgem-note', text: 'Exporta o restaura ajustes, presets propios, accesos fijados, bloqueo de repeticiones, estadísticas e historial de esta edición.' }));
+    const dataActions = el('div', { class: 'spgem-local-data-actions' });
+    const exportButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Exportar datos JSON' });
+    const importButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Importar datos JSON' });
+    const importFile = el('input', { type: 'file', accept: 'application/json,.json', 'aria-label': 'Archivo JSON de datos locales' });
+    importFile.style.display = 'none';
+    const dataStatus = el('div', { class: 'spgem-note', 'aria-live': 'polite' });
+    exportButton.addEventListener('click', () => {
+      const counts = exportLocalData();
+      dataStatus.textContent = 'Archivo exportado: ' + dataCountSummary(counts) + '.';
+    });
+    importButton.addEventListener('click', () => importFile.click());
+    importFile.addEventListener('change', async () => {
+      const file = importFile.files && importFile.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        const counts = importLocalData(data);
+        if (!counts) {
+          dataStatus.textContent = 'El archivo no es válido o no corresponde a esta edición. No se modificó ningún dato.';
+        } else {
+          dataStatus.textContent = 'Datos restaurados: ' + dataCountSummary(counts) + '.';
+          ui.openSettings();
+        }
+      } catch (error) {
+        dataStatus.textContent = 'No se pudo leer el JSON. No se modificó ningún dato.';
+      }
+      importFile.value = '';
+    });
+    dataActions.appendChild(exportButton);
+    dataActions.appendChild(importButton);
+    dataActions.appendChild(importFile);
+    playback.appendChild(dataActions);
+    playback.appendChild(dataStatus);
 
     /* ---------------------------------------------------- Pie del panel -- */
     const report = el('pre', { class: 'spgem-report', id: 'spgem-report', text: '' });

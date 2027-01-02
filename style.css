@@ -3287,6 +3287,21 @@ html.spgem .spgem-custom-preset-status:empty {
   display: none;
 }
 
+html.spgem .spgem-local-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+html.spgem .spgem-local-data-actions .spgem-btn {
+  flex: 1 1 150px;
+  min-height: 42px;
+}
+
+html.spgem .spgem-local-data-actions + .spgem-note:empty {
+  display: none;
+}
+
 html.spgem .spgem-settings-preview {
   flex: 0 0 auto;
   box-sizing: border-box;

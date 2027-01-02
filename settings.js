@@ -41,6 +41,7 @@
     keymap: { play: 'p', prev: 'b', next: 'n', like: 'l', shuffle: 's', repeat: 'r', queue: 'q', mute: 'm' },
     amoled: false,
     preset: 'balanced',
+    customPresets: [],
   };
 
   /* Presets: cada uno es un paquete de valores que la extension puede aplicar
@@ -118,6 +119,47 @@
   const PRESET_NAMES = Object.keys(PRESETS);
   const listeners = [];
 
+  /* Presets propios: solo el aspecto, nunca la vista ni los atajos. Se guardan
+   * en esta misma entrada de almacenamiento y no tocan los de fabrica. */
+  const CUSTOM_FIELDS = ['style', 'tint', 'tintStrength', 'amoled', 'depth', 'blur', 'alpha', 'legibility', 'density', 'textSize', 'motion'];
+  const CUSTOM_LIMIT = 20;
+  const NAME_LIMIT = 32;
+
+  const presetName = (name) => {
+    if (typeof name !== 'string') return '';
+    return name.replace(/\s+/g, ' ').trim().slice(0, NAME_LIMIT);
+  };
+
+  const nameKey = (name) => presetName(name).toLocaleLowerCase();
+
+  function cleanCustomPresets(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object') continue;
+      const name = presetName(entry.name);
+      if (!name) continue;
+      const key = nameKey(name);
+      if (seen.has(key)) continue;
+      const safe = clean(entry, DEFAULTS);
+      const pack = { name };
+      for (const field of CUSTOM_FIELDS) pack[field] = safe[field];
+      out.push(pack);
+      seen.add(key);
+      if (out.length >= CUSTOM_LIMIT) break;
+    }
+    return out;
+  }
+
+  const sameAppearance = (current, pack) => CUSTOM_FIELDS.every((field) => current[field] === pack[field]);
+
+  const customPresetByName = (name, list) => {
+    const key = nameKey(name);
+    if (!key) return null;
+    return (list || []).find((entry) => nameKey(entry.name) === key) || null;
+  };
+
   const inRange = (value, min, max) =>
     typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
@@ -160,8 +202,11 @@
       out.density = patch.density;
     }
     if (patch.controls === 'full' || patch.controls === 'simple') out.controls = patch.controls;
-    if (patch.preset === 'custom' || PRESET_NAMES.indexOf(patch.preset) !== -1) {
+    if (patch.preset === 'custom' || PRESET_NAMES.indexOf(patch.preset) !== -1 || (typeof patch.preset === 'string' && patch.preset.startsWith('user:'))) {
       out.preset = patch.preset;
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, 'customPresets')) {
+      out.customPresets = cleanCustomPresets(patch.customPresets);
     }
     return out;
   };
@@ -175,7 +220,9 @@
       /* Los ajustes guardados por una version anterior no traen preset. Si sus
        * valores ya no son los de fabrica, el preset se queda en personalizado
        * en vez de decir "Equilibrado" sobre otra cosa. */
-      if (!saved || (saved.preset !== 'custom' && PRESET_NAMES.indexOf(saved.preset) === -1)) {
+      const hasActiveCustom = typeof saved.preset === 'string' && saved.preset.startsWith('user:') &&
+        !!customPresetByName(saved.preset.slice(5), out.customPresets);
+      if (!saved || (saved.preset !== 'custom' && PRESET_NAMES.indexOf(saved.preset) === -1 && !hasActiveCustom)) {
         const same = Object.keys(DEFAULTS).every(
           (key) => key === 'preset' || (key === 'keymap' ? JSON.stringify(out[key]) === JSON.stringify(DEFAULTS[key]) : out[key] === DEFAULTS[key])
         );
@@ -226,13 +273,51 @@
     /* Un preset escribe sus valores de una vez y se recuerda como activo. */
     applyPreset(name) {
       const pack = PRESETS[name];
-      if (!pack) return;
-      value = clean(Object.assign({}, pack, { preset: name }), value);
+      if (pack) {
+        value = clean(Object.assign({}, pack, { preset: name }), value);
+      } else {
+        const custom = customPresetByName(name, value.customPresets);
+        if (!custom) return false;
+        const patch = {};
+        for (const field of CUSTOM_FIELDS) patch[field] = custom[field];
+        value = clean(Object.assign({}, patch, { preset: 'user:' + nameKey(custom.name) }), value);
+      }
       save();
       notify();
+      return true;
+    },
+    saveCustomPreset(name) {
+      const safeName = presetName(name);
+      if (!safeName) return { ok: false, message: 'Escribe un nombre para el preset.' };
+      if (PRESET_NAMES.some((builtIn) => nameKey(builtIn) === nameKey(safeName))) {
+        return { ok: false, message: 'Ese nombre está reservado para un preset de fábrica.' };
+      }
+      const key = nameKey(safeName);
+      const existing = customPresetByName(safeName, value.customPresets);
+      if (!existing && value.customPresets.length >= CUSTOM_LIMIT) {
+        return { ok: false, message: 'Has alcanzado el máximo de ' + CUSTOM_LIMIT + ' presets propios.' };
+      }
+      const pack = { name: safeName };
+      for (const field of CUSTOM_FIELDS) pack[field] = value[field];
+      const customPresets = value.customPresets.filter((entry) => nameKey(entry.name) !== key);
+      customPresets.push(pack);
+      value = clean({ customPresets, preset: 'user:' + key }, value);
+      save();
+      notify();
+      return { ok: true, name: safeName };
+    },
+    deleteCustomPreset(name) {
+      const key = nameKey(name);
+      const customPresets = value.customPresets.filter((entry) => nameKey(entry.name) !== key);
+      if (customPresets.length === value.customPresets.length) return false;
+      const active = value.preset === 'user:' + key;
+      value = clean({ customPresets, preset: active ? 'custom' : value.preset }, value);
+      save();
+      notify();
+      return true;
     },
     reset() {
-      value = Object.assign({}, DEFAULTS);
+      value = clean(Object.assign({}, DEFAULTS, { customPresets: value.customPresets }), DEFAULTS);
       save();
       notify();
     },

@@ -3204,6 +3204,89 @@ html.spgem #spgem-sheet-queue :is(button):focus-visible {
 
 /* ---------------------------------------------- panel de personalización -- */
 
+html.spgem .spgem-custom-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+html.spgem .spgem-custom-preset-row,
+html.spgem .spgem-custom-preset-save-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+html.spgem .spgem-custom-preset-apply {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 10px;
+  background: #242428;
+  color: #f4f4f5;
+  font: 650 13px/1.2 -apple-system, system-ui, sans-serif;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+html.spgem .spgem-custom-preset-apply.is-on {
+  border-color: rgba(255, 255, 255, .5);
+  background: rgba(255, 255, 255, .12);
+}
+
+html.spgem .spgem-custom-preset-delete {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 10px;
+  background: #242428;
+  color: #d4d4d8;
+  font: 600 12px/1 -apple-system, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+html.spgem .spgem-custom-preset-name {
+  box-sizing: border-box;
+  flex: 1 1 120px;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 10px;
+  background: #202024;
+  color: #f4f4f5;
+  font: 16px/1.2 -apple-system, system-ui, sans-serif;
+}
+
+html.spgem .spgem-custom-preset-name::placeholder {
+  color: #8f909a;
+}
+
+html.spgem .spgem-custom-preset-name:focus {
+  border-color: rgba(255, 255, 255, .48);
+  outline: none;
+}
+
+html.spgem .spgem-custom-preset-save {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+
+html.spgem .spgem-custom-preset-status:empty {
+  display: none;
+}
+
 html.spgem .spgem-settings-preview {
   flex: 0 0 auto;
   box-sizing: border-box;

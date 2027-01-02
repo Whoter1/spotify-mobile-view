@@ -148,6 +148,10 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
   «Reproducir a continuación» mediante el menú nativo de Spotify; si solo permite
   añadir al final, la extensión lo indica. El modo fin de cola solo se activa si
   se identifica la última canción y su recuento completo.
+- **Presets propios**: guarda la combinación actual de cristal, color, texto y
+  densidad con un nombre, aplícala desde la lista de Apariencia o elimínala. Se
+  conservan localmente en esta edición y permanecen separados de los presets de
+  fábrica.
 - **Explorador de canciones**: en playlists y **Tus me gusta**, con cabecera
   compacta al desplazarse, busca por título o artista y filtra por duración
   mínima y máxima. Muestra cuántas canciones cargadas coinciden y su duración

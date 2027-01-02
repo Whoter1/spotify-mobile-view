@@ -897,6 +897,55 @@
       presets.appendChild(button);
     }
     appearance.appendChild(field('Preset', presets));
+
+    const customPresetList = el('div', { class: 'spgem-custom-presets' });
+    const paintCustomPresets = () => {
+      customPresetList.textContent = '';
+      for (const preset of value().customPresets || []) {
+        const row = el('div', { class: 'spgem-custom-preset-row' });
+        const apply = el('button', {
+          type: 'button',
+          class: 'spgem-custom-preset-apply' + (value().preset === 'user:' + preset.name.trim().toLocaleLowerCase() ? ' is-on' : ''),
+          text: preset.name,
+          'aria-label': 'Aplicar preset ' + preset.name,
+        });
+        apply.addEventListener('click', () => {
+          settings.applyPreset(preset.name);
+          ui.openSettings();
+        });
+        const remove = el('button', {
+          type: 'button',
+          class: 'spgem-custom-preset-delete',
+          text: 'Eliminar',
+          'aria-label': 'Eliminar preset ' + preset.name,
+        });
+        remove.addEventListener('click', () => {
+          settings.deleteCustomPreset(preset.name);
+          ui.openSettings();
+        });
+        row.appendChild(apply);
+        row.appendChild(remove);
+        customPresetList.appendChild(row);
+      }
+    };
+    paintCustomPresets();
+    appearance.appendChild(field('Presets propios', customPresetList));
+    const customPresetName = el('input', {
+      type: 'text',
+      class: 'spgem-custom-preset-name',
+      maxlength: '32',
+      placeholder: 'Nombre del preset',
+      'aria-label': 'Nombre del preset propio',
+    });
+    const saveCustomPreset = el('button', { type: 'button', class: 'spgem-btn spgem-custom-preset-save', text: 'Guardar aspecto actual' });
+    const customPresetStatus = el('div', { class: 'spgem-note spgem-custom-preset-status', 'aria-live': 'polite' });
+    saveCustomPreset.addEventListener('click', () => {
+      const result = settings.saveCustomPreset(customPresetName.value);
+      customPresetStatus.textContent = result.message || ('Preset «' + result.name + '» guardado en esta edición.');
+      if (result.ok) ui.openSettings();
+    });
+    appearance.appendChild(el('div', { class: 'spgem-custom-preset-save-row' }, [customPresetName, saveCustomPreset]));
+    appearance.appendChild(customPresetStatus);
     appearance.appendChild(
       field(
         'Extensión',

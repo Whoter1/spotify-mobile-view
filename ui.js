@@ -13,8 +13,27 @@
   /* Datos locales separados por publicacion. No se envian a Spotify. */
   const localKey = 'spgem:extras:' + Spgem.settings.defaults.mode + ':v2';
   const legacyLocalKey = 'spgem:extras:' + Spgem.settings.defaults.mode + ':v1';
-  const emptyExtras = () => ({ pins: [], snoozes: [], stats: {}, antiRepeat: false, recentTracks: [], repeatHours: 24 });
+  const emptyExtras = () => ({ pins: [], snoozes: [], stats: {}, daily: {}, antiRepeat: false, recentTracks: [], repeatHours: 24 });
   const REPEAT_INTERVALS = [1, 6, 24, 168, 720];
+  const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+  function cleanDaily(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    const keys = Object.keys(raw).filter((day) => DAY_KEY.test(day)).sort().slice(-60);
+    for (const day of keys) {
+      const value = raw[day];
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      if (!Number.isInteger(value.count) || value.count < 0) continue;
+      const artists = {};
+      if (value.artists && typeof value.artists === 'object' && !Array.isArray(value.artists)) {
+        for (const [name, count] of Object.entries(value.artists)) {
+          if (typeof name === 'string' && name && Number.isInteger(count) && count > 0) artists[name.slice(0, 200)] = count;
+        }
+      }
+      out[day] = { count: value.count, artists };
+    }
+    return out;
+  }
   let extras = emptyExtras();
   let migratingExtras = false;
   try {
@@ -42,6 +61,7 @@
         pins: saved.pins,
         snoozes: saved.snoozes,
         stats: saved.stats,
+        daily: cleanDaily(saved.daily),
         antiRepeat: saved.antiRepeat === true,
         recentTracks,
         repeatHours: REPEAT_INTERVALS.includes(saved.repeatHours) ? saved.repeatHours : 24,
@@ -229,6 +249,12 @@
       const entry = extras.stats[statKey] || { title: track.title, artist: track.artist || '', count: 0 };
       entry.count += 1;
       extras.stats[statKey] = entry;
+      const day = localDayKey(new Date());
+      const dayEntry = extras.daily[day] || { count: 0, artists: {} };
+      dayEntry.count += 1;
+      const artistName = track.artist || 'Artista desconocido';
+      dayEntry.artists[artistName] = (dayEntry.artists[artistName] || 0) + 1;
+      extras.daily[day] = dayEntry;
       if (!saveExtras()) extraMessage = 'El almacenamiento no está disponible: las estadísticas duran esta sesión.';
       paintExtras();
     }
@@ -274,11 +300,16 @@
     const rootKeys = ['format', 'version', 'edition', 'settings', 'local'];
     if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).some((key) => !rootKeys.includes(key)) || rootKeys.some((key) => !Object.prototype.hasOwnProperty.call(data, key)) || data.format !== 'spgem-local-data' || data.version !== 1 || data.edition !== Spgem.settings.defaults.mode) return null;
     const local = data.local;
-    const localKeys = ['pins', 'snoozes', 'stats', 'antiRepeat', 'recentTracks', 'repeatHours'];
-    if (!local || typeof local !== 'object' || Array.isArray(local) || Object.keys(local).some((key) => !localKeys.includes(key)) || localKeys.some((key) => !Object.prototype.hasOwnProperty.call(local, key)) ||
+    const localKeys = ['pins', 'snoozes', 'stats', 'antiRepeat', 'recentTracks', 'repeatHours', 'daily'];
+    const requiredLocalKeys = ['pins', 'snoozes', 'stats', 'antiRepeat', 'recentTracks', 'repeatHours'];
+    if (!local || typeof local !== 'object' || Array.isArray(local) || Object.keys(local).some((key) => !localKeys.includes(key)) || requiredLocalKeys.some((key) => !Object.prototype.hasOwnProperty.call(local, key)) ||
         !Array.isArray(local.pins) || !Array.isArray(local.snoozes) ||
         !local.stats || typeof local.stats !== 'object' || Array.isArray(local.stats) ||
         typeof local.antiRepeat !== 'boolean' || !Array.isArray(local.recentTracks) || !REPEAT_INTERVALS.includes(local.repeatHours)) return null;
+    const dailyRaw = Object.prototype.hasOwnProperty.call(local, 'daily') ? local.daily : {};
+    if (!dailyRaw || typeof dailyRaw !== 'object' || Array.isArray(dailyRaw)) return null;
+    if (Object.entries(dailyRaw).some(([day, value]) => !DAY_KEY.test(day) || !value || typeof value !== 'object' || Array.isArray(value) || !Number.isInteger(value.count) || value.count < 0)) return null;
+    if (Object.values(dailyRaw).some((value) => value.artists !== undefined && (!value.artists || typeof value.artists !== 'object' || Array.isArray(value.artists) || Object.entries(value.artists).some(([name, count]) => typeof name !== 'string' || !name || !Number.isInteger(count) || count < 0)))) return null;
     if (local.pins.some((item) => !item || typeof item !== 'object' || typeof item.path !== 'string' || !/^\/(playlist|artist)\/[a-zA-Z0-9]+\/?$/.test(item.path) || typeof item.name !== 'string')) return null;
     if (local.snoozes.some((item) => !item || typeof item !== 'object' || !['track', 'artist'].includes(item.kind) || typeof item.key !== 'string' || typeof item.name !== 'string' || !Number.isFinite(item.until))) return null;
     if (Object.values(local.stats).some((item) => !item || typeof item !== 'object' || typeof item.title !== 'string' || typeof item.artist !== 'string' || !Number.isInteger(item.count) || item.count < 0)) return null;
@@ -288,6 +319,7 @@
       pins: local.pins.map((item) => ({ path: item.path, name: item.name.slice(0, 120) })),
       snoozes: local.snoozes.map((item) => ({ kind: item.kind, key: item.key, name: item.name, until: item.until })),
       stats: JSON.parse(JSON.stringify(local.stats)),
+      daily: cleanDaily(dailyRaw),
       antiRepeat: local.antiRepeat,
       recentTracks: local.recentTracks.map((item) => ({ key: item.key, at: item.at })),
       repeatHours: local.repeatHours,
@@ -320,6 +352,188 @@
 
   ui.exportLocalData = exportLocalData;
   ui.importLocalData = importLocalData;
+
+  /* ------------------------------------------------------------------ */
+  /* Mi semana: historial local por día                                 */
+  /* ------------------------------------------------------------------ */
+
+  const WEEK_SHEET = 'spgem-sheet-week';
+  const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  let weekReturnFocus = null;
+  let weekView = null;
+  let weekViewToken = 0;
+
+  function localDayKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return year + '-' + month + '-' + day;
+  }
+
+  function weekSnapshot() {
+    const now = new Date();
+    const days = [];
+    let total = 0;
+    const artists = new Map();
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+      const key = localDayKey(date);
+      const entry = extras.daily[key] || { count: 0, artists: {} };
+      const count = Number.isInteger(entry.count) ? entry.count : 0;
+      total += count;
+      days.push({
+        key,
+        label: offset === 0 ? 'Hoy' : offset === 1 ? 'Ayer' : WEEKDAYS[date.getDay()],
+        count,
+      });
+      for (const [name, value] of Object.entries(entry.artists || {})) {
+        if (!name || !Number.isInteger(value) || value <= 0) continue;
+        artists.set(name, (artists.get(name) || 0) + value);
+      }
+    }
+    const topArtists = Array.from(artists.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const max = days.reduce((value, day) => Math.max(value, day.count), 0);
+    return { days, total, max, topArtists };
+  }
+
+  function buildWeekSheet() {
+    if (nodes.week) return;
+    const sheet = makeSheet(WEEK_SHEET);
+    const card = sheet.card;
+    const header = el('div', { class: 'spgem-week-head' }, [
+      el('div', { class: 'spgem-week-heading' }, [
+        el('span', { class: 'spgem-week-kicker', text: 'Escuchas locales' }),
+        el('h2', { class: 'spgem-week-title', text: 'Mi semana' }),
+      ]),
+      iconButton('close', 'Cerrar Mi semana', () => closeWeek(), 'spgem-week-close'),
+    ]);
+    const totalNumber = el('span', { class: 'spgem-week-total-number', text: '0' });
+    const totalLabel = el('span', { class: 'spgem-week-total-label', text: 'Escuchas esta semana' });
+    const totalBox = el('div', { class: 'spgem-week-total' }, [totalNumber, totalLabel]);
+    const daysList = el('div', { class: 'spgem-week-days', role: 'list', 'aria-label': 'Escuchas de los últimos siete días' });
+    const empty = el('div', { class: 'spgem-week-empty' });
+    const artistsList = el('div', { class: 'spgem-week-artists' });
+    const status = el('div', { class: 'spgem-week-status', 'aria-live': 'polite' });
+    const clear = el('button', { type: 'button', class: 'spgem-week-clear', text: 'Borrar historial local' });
+    clear.addEventListener('click', () => {
+      extras.daily = {};
+      const saved = saveExtras();
+      status.textContent = saved ? 'Historial local borrado.' : 'Historial borrado solo durante esta sesión.';
+      paintWeek();
+      paintExtras();
+    });
+    const body = el('div', { class: 'spgem-week-body' }, [
+      totalBox,
+      el('div', { class: 'spgem-week-card' }, [
+        el('span', { class: 'spgem-week-section', text: 'Últimos siete días' }),
+        daysList,
+        empty,
+      ]),
+      el('div', { class: 'spgem-week-card' }, [
+        el('span', { class: 'spgem-week-section', text: 'Artistas principales' }),
+        artistsList,
+      ]),
+      el('div', { class: 'spgem-week-card spgem-week-clear-card' }, [clear, status]),
+    ]);
+    card.appendChild(header);
+    card.appendChild(body);
+    nodes.week = { wrap: sheet.wrap, card, totalNumber, totalLabel, daysList, empty, artistsList, clear, status };
+  }
+
+  function paintWeek() {
+    if (!nodes.week) return;
+    const week = nodes.week;
+    const snap = weekSnapshot();
+    week.totalNumber.textContent = String(snap.total);
+    week.totalLabel.textContent = snap.total === 1 ? 'Escucha esta semana' : 'Escuchas esta semana';
+    week.daysList.textContent = '';
+    for (const day of snap.days) {
+      const width = snap.max > 0 ? Math.round((day.count / snap.max) * 100) : 0;
+      const bar = el('span', { class: 'spgem-week-bar', 'aria-hidden': 'true' });
+      bar.style.width = width + '%';
+      const count = el('span', { class: 'spgem-week-day-count', text: String(day.count) });
+      const label = el('span', { class: 'spgem-week-day-label', text: day.label });
+      const row = el('div', {
+        class: 'spgem-week-day',
+        role: 'listitem',
+        'aria-label': day.label + ': ' + day.count + (day.count === 1 ? ' escucha' : ' escuchas'),
+      }, [
+        label,
+        el('span', { class: 'spgem-week-bar-track', 'aria-hidden': 'true' }, [bar]),
+        count,
+      ]);
+      row.classList.toggle('is-today', day.key === snap.days[0].key);
+      week.daysList.appendChild(row);
+    }
+    const hasAny = Object.values(extras.daily).some((entry) => entry && entry.count > 0);
+    week.empty.textContent = snap.total === 0
+      ? (hasAny
+        ? 'No hay escuchas en los últimos siete días.'
+        : 'Aún no hay escuchas registradas. El registro empieza desde hoy y se guarda solo en esta edición.')
+      : '';
+    week.empty.style.display = snap.total === 0 ? 'block' : 'none';
+    week.artistsList.textContent = '';
+    if (!snap.topArtists.length) {
+      week.artistsList.appendChild(el('div', { class: 'spgem-week-artist-empty', text: 'Aún no hay artistas registrados esta semana.' }));
+    } else {
+      for (const [name, count] of snap.topArtists) {
+        const row = el('div', { class: 'spgem-week-artist' }, [
+          el('span', { class: 'spgem-week-artist-name', text: name }),
+          el('span', { class: 'spgem-week-artist-count', text: count + (count === 1 ? ' escucha' : ' escuchas') }),
+        ]);
+        week.artistsList.appendChild(row);
+      }
+    }
+  }
+
+  function openWeek() {
+    if (nodes.week && nodes.week.wrap.style.display === 'flex') {
+      paintWeek();
+      return;
+    }
+    buildWeekSheet();
+    const wrap = nodes.week.wrap;
+    weekReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    weekView = captureView();
+    weekViewToken += 1;
+    nodes.week.status.textContent = '';
+    paintWeek();
+    open(WEEK_SHEET);
+    window.requestAnimationFrame(() => {
+      if (nodes.week && nodes.week.wrap.style.display === 'flex') {
+        const current = document.activeElement;
+        if (current && wrap.contains(current)) return;
+        try { wrap.focus({ preventScroll: true }); } catch (error) { /* sin foco */ }
+      }
+    });
+  }
+
+  function closeWeek() {
+    const wrap = nodes.week && nodes.week.wrap;
+    if (!wrap || wrap.style.display === 'none') return;
+    wrap.style.display = 'none';
+    const view = weekView;
+    const target = weekReturnFocus;
+    const token = weekViewToken;
+    weekView = null;
+    weekReturnFocus = null;
+    const restore = () => {
+      if (token !== weekViewToken) return;
+      if (wrap.style.display === 'flex') return;
+      restoreView(view);
+      const current = document.activeElement;
+      const canTakeFocus = !current || current === document.body || current === document.documentElement || wrap.contains(current);
+      if (canTakeFocus && target && target.isConnected && typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch (error) { /* sin foco */ }
+      }
+    };
+    restore();
+    window.requestAnimationFrame(restore);
+    window.setTimeout(restore, 45);
+  }
+
+  ui.openWeek = openWeek;
+  ui.closeWeek = closeWeek;
 
   function paintRepeatPanel() {
     if (!nodes.repeatPanel) {
@@ -575,6 +789,7 @@
     if (nodes.timerStatus) nodes.timerStatus.textContent = timerStatusText();
     if (nodes.queueStatus) nodes.queueStatus.textContent = queueSummary();
     if (nodes.queue && nodes.queue.wrap && nodes.queue.wrap.style.display === 'flex') paintQueue();
+    if (nodes.week && nodes.week.wrap && nodes.week.wrap.style.display === 'flex') paintWeek();
   }
 
   const SHEET_STYLE =
@@ -598,23 +813,24 @@
   function makeSheet(id) {
     const isPlayer = id === 'spgem-sheet-player';
     const isQueue = id === 'spgem-sheet-queue';
-    const isDialog = isPlayer || isQueue;
+    const isWeek = id === 'spgem-sheet-week';
+    const isDialog = isPlayer || isQueue || isWeek;
     const wrap = el('div', {
       id,
-      class: 'spgem-sheet' + (isPlayer ? ' spgem-player-sheet' : isQueue ? ' spgem-queue-sheet' : ''),
+      class: 'spgem-sheet' + (isPlayer ? ' spgem-player-sheet' : isQueue ? ' spgem-queue-sheet' : isWeek ? ' spgem-week-sheet' : ''),
       style: SHEET_STYLE,
       role: isDialog ? 'dialog' : null,
       'aria-modal': isDialog ? 'true' : null,
-      'aria-label': isPlayer ? 'Reproductor' : isQueue ? 'Cola de reproducción' : null,
+      'aria-label': isPlayer ? 'Reproductor' : isQueue ? 'Cola de reproducción' : isWeek ? 'Mi semana' : null,
       tabindex: isDialog ? '-1' : null,
     });
-    if (isQueue) wrap.style.paddingTop = 'calc(8px + env(safe-area-inset-top, 0px))';
+    if (isQueue || isWeek) wrap.style.paddingTop = 'calc(8px + env(safe-area-inset-top, 0px))';
     /* La de ajustes lleva cabecera fija y cuerpo que baja; las demas, una
      * tarjeta normal que baja entera. Reproductor y cola se reparten con sus
      * propias reglas. */
     const style = id === 'spgem-sheet-settings' ? SETTINGS_CARD_STYLE : isDialog ? '' : CARD_STYLE;
     const card = el('div', {
-      class: 'spgem-sheet-card' + (isPlayer ? ' spgem-full-card' : isQueue ? ' spgem-queue-card' : ''),
+      class: 'spgem-sheet-card' + (isPlayer ? ' spgem-full-card' : isQueue ? ' spgem-queue-card' : isWeek ? ' spgem-week-card' : ''),
       style,
     });
     if (Spgem.app && Spgem.app.cssFailed) {
@@ -629,6 +845,7 @@
       if (event.target !== wrap) return;
       if (isPlayer) closePlayer();
       else if (isQueue) closeQueue();
+      else if (isWeek) closeWeek();
       else close(id);
     });
     if (isDialog) {
@@ -637,7 +854,8 @@
           event.preventDefault();
           event.stopPropagation();
           if (isPlayer) closePlayer();
-          else closeQueue();
+          else if (isQueue) closeQueue();
+          else closeWeek();
           return;
         }
         if (event.key !== 'Tab') return;
@@ -701,6 +919,7 @@
     close('spgem-sheet-settings');
     closePlayer();
     closeQueue();
+    closeWeek();
   };
 
   function iconButton(name, label, onClick, extraClass) {
@@ -1162,6 +1381,15 @@
 
     nodes.localPanel = el('div');
     playback.appendChild(nodes.localPanel);
+
+    playback.appendChild(section('Mi semana'));
+    const weekButton = el('button', { type: 'button', class: 'spgem-btn', text: 'Abrir Mi semana' });
+    weekButton.addEventListener('click', () => {
+      close('spgem-sheet-settings');
+      openWeek();
+    });
+    playback.appendChild(weekButton);
+    playback.appendChild(el('div', { class: 'spgem-note', text: 'Muestra las escuchas de los últimos siete días registradas en esta edición y sus artistas principales.' }));
 
     playback.appendChild(section('Temporizador de sueño'));
     const timerStatus = el('div', { class: 'spgem-note', 'aria-live': 'polite' });

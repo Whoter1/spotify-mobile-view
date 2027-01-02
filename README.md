@@ -170,6 +170,10 @@ la otra. La de PC es esta misma con la vista **Escritorio** por defecto.
 - **Mini Wrapped local**: cuenta canciones y artistas después de 30 segundos observados de
   reproducción en la pestaña; no recupera el historial anterior ni cuenta álbumes.
   Estos datos se guardan localmente y no se sincronizan con Spotify.
+- **Mi semana**: pantalla accesible desde Reproducción con el total de escuchas de
+  los últimos siete días, una fila por día con barras comparables, los artistas
+  principales de la semana y un botón para borrar el historial local. Cuando no
+  hay datos explica que el registro empieza desde hoy.
 - El logo de la extension (`icon.svg`) es propio: dos capas de vidrio
   inclinadas y una onda de sonido. No usa ninguna marca de Spotify.
 
